@@ -26,6 +26,11 @@ final class ViewerDelegate: NSObject, NSApplicationDelegate, UNUserNotificationC
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let env = ProcessInfo.processInfo.environment
+        if let path = env["TSKVIEWER_SNAPSHOT"] {
+            Snapshot.run(model: model, path: path, select: env["TSKVIEWER_SELECT"])
+            return
+        }
         NSApp.setActivationPolicy(.accessory)
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem = item

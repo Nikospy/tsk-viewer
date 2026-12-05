@@ -108,7 +108,8 @@ struct ViewerPanel: View {
                         .padding(.horizontal, 10)
                         .padding(.top, group.id == model.groups.first?.id ? 2 : 14).padding(.bottom, 6)
                         ForEach(group.tasks) { task in
-                            TaskRow(task: task, times: model.times[task.id], selected: model.selectedID == task.id,
+                            TaskRow(task: task, times: model.times[task.id], health: model.health(task),
+                                    selected: model.selectedID == task.id,
                                     checked: model.checked.contains(task.id)) { model.toggleCheck(task.id) }
                                 .onTapGesture {
                                     if NSEvent.modifierFlags.contains(.command) {
@@ -170,10 +171,14 @@ struct ViewerPanel: View {
 private struct TaskRow: View {
     let task: TskTask
     let times: TaskTimes?
+    let health: [TaskHealth]
     let selected: Bool
     let checked: Bool
     let onCheck: () -> Void
     @State private var hovered = false
+
+    /// Nobody is waiting live: outside Herdr, the agent gone, or it already went on with an assumption.
+    private var dormant: Bool { health.contains { if case .stale = $0 { false } else { true } } }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -201,8 +206,15 @@ private struct TaskRow: View {
                     + Text(task.status.terminalLabel).foregroundColor(task.status.tint)
                     + Text(times.map { " · " + BoardTimes.label($0.created) } ?? "").foregroundColor(Theme.faint))
                     .font(Theme.mono(11.5))
+                    .lineLimit(1)
                     .help(times.map { L("added ", pl: "dodane ") + BoardTimes.label($0.created)
                         + L(" · changed ", pl: " · zmienione ") + BoardTimes.label($0.updated) } ?? "")
+                // Signals that nobody may be waiting any more: the user can archive these without reading them.
+                if !health.isEmpty {
+                    Text(health.map(\.label).joined(separator: " · "))
+                        .font(Theme.mono(11)).foregroundStyle(Theme.ask.opacity(0.85))
+                        .lineLimit(1).truncationMode(.tail)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -211,7 +223,7 @@ private struct TaskRow: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(selected ? Theme.selection : hovered ? Theme.hover : .clear)
         )
-        .opacity(task.status.needsAttention || checked ? 1 : 0.7)
+        .opacity((task.status.needsAttention && !dormant) || checked ? 1 : 0.6)
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
@@ -251,14 +263,24 @@ private struct TaskDetail: View {
                             .foregroundStyle(Theme.faint)
                             .padding(.top, 4)
                     }
+                    if !model.titleRepeatsQuestion(detail) {
                     Text(detail.task.title)
                         .font(Theme.mono(17, .bold))
                         .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .padding(.top, 10)
+                    }
+                    if detail.task.status.needsAttention {
+                        ContextBlock(model: model, task: detail.task).padding(.top, 12)
+                    }
                     Group {
-                        if detail.task.notes.isEmpty {
+                        if let parsed = model.parsed(detail) {
+                            QuestionsView(model: model, detail: detail, questions: parsed.questions)
+                            if !parsed.rest.isEmpty {
+                                NotesView(source: parsed.rest).padding(.top, 18)
+                            }
+                        } else if detail.task.notes.isEmpty {
                             Text(L("no notes", pl: "brak notatek")).foregroundStyle(Theme.faint)
                         } else {
                             NotesView(source: detail.task.notes)
@@ -310,6 +332,11 @@ private struct ActionBar: View {
     @State private var confirming: TaskAction?
 
     private var available: [TaskAction] { TaskAction.available(for: detail.task.status) }
+    /// With recognised options the primary button sends the picks; the field becomes an optional comment.
+    private var questions: [AgentQuestion]? { model.parsed(detail)?.questions }
+    private var pickedReply: String? {
+        questions.flatMap { QuestionParser.reply($0, picks: model.picks(detail, $0), comment: detail.reply) }
+    }
     private var quickAction: TaskAction? { available.first { !$0.requiresReply && $0 != .archive } }
     private var replyAction: TaskAction? { available.first { $0.requiresReply } }
     private var hasText: Bool { !detail.reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -347,13 +374,14 @@ private struct ActionBar: View {
                 HStack(spacing: 8) {
                     Text(Theme.replyMarker).font(Theme.mono(13, .bold)).foregroundStyle(Theme.accent)
                     TextField("", text: Binding(get: { model.detail?.reply ?? "" }, set: { model.setReply($0) }),
-                              prompt: Text(replyAction == .sendBack ? L("what to fix…", pl: "uwagi do poprawki…") : L("reply to the agent…", pl: "odpowiedz agentowi…"))
+                              prompt: Text(questions != nil ? L("comment, optional…", pl: "komentarz, opcjonalnie…")
+                                           : replyAction == .sendBack ? L("what to fix…", pl: "uwagi do poprawki…") : L("reply to the agent…", pl: "odpowiedz agentowi…"))
                                 .foregroundColor(Theme.faint))
                         .textFieldStyle(.plain)
                         .font(Theme.mono(13))
                         .focused($replyFocused)
                         .onSubmit(send)
-                    Button(action: send) {
+                    if questions == nil { Button(action: send) {
                         Image(systemName: "return")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(hasText ? Theme.accent : Theme.faint)
@@ -362,7 +390,7 @@ private struct ActionBar: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!hasText)
-                    .help(replyAction?.title ?? "")
+                    .help(replyAction?.title ?? "") }
                 }
                 .padding(.leading, 12).padding(.trailing, 6).frame(height: 38)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.raised))
@@ -372,10 +400,26 @@ private struct ActionBar: View {
                 )
                 .shadow(color: replyFocused ? Theme.accent.opacity(0.18) : .clear, radius: 4)
                 .animation(.easeOut(duration: 0.15), value: replyFocused)
-                if let quickAction { quickButton(quickAction) }
+                if questions != nil { answerButton } else if let quickAction { quickButton(quickAction) }
             }
             hintRow
         }
+    }
+
+    @ViewBuilder private var answerButton: some View {
+        if model.saving {
+            ProgressView().controlSize(.small).frame(width: 112, height: 38)
+        } else {
+            Button(L("send answer", pl: "wyślij odpowiedź")) { answer() }
+                .buttonStyle(SolidButtonStyle(fill: Theme.accent, hoverFill: Theme.accentHover, foreground: Theme.accentText))
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(pickedReply == nil)
+        }
+    }
+
+    private func answer() {
+        guard let questions, pickedReply != nil else { return }
+        Task { await model.answer(questions) }
     }
 
     /// Statuses with nothing to answer: open can go to the agents' queue, every live task can be archived.
@@ -397,6 +441,7 @@ private struct ActionBar: View {
     private var hintRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(hint).font(Theme.mono(11)).foregroundStyle(Theme.faint)
+                .lineLimit(2).truncationMode(.tail).help(hint)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if available.contains(.archive) && !model.saving {
                 Button { click(.archive) } label: {
@@ -448,6 +493,13 @@ private struct ActionBar: View {
                 : L("click again to mark it done", pl: "kliknij jeszcze raz, żeby oznaczyć jako zrobione")
         }
         if confirming == .archive { return L("click again — the task goes to the archive, no agent gets a message", pl: "kliknij jeszcze raz — zadanie trafi do archiwum, agent nie dostanie wiadomości") }
+        if questions != nil {
+            guard let line = pickedReply else {
+                return L("pick an answer to every question", pl: "wybierz odpowiedź na każde pytanie")
+            }
+            let to = model.targetAgent.map { " → " + ($0.name ?? $0.folder) } ?? ""
+            return "⌘⏎ \(Language.current.replyPrefix) \(line)\(to)"
+        }
         let quick = "⌘⏎ " + (quickAction?.title.lowercased() ?? "")
         if replyAction == nil {
             // Open tasks have no agent yet; ready and started have no primary action at all.
@@ -469,6 +521,7 @@ private struct ActionBar: View {
     }
 
     private func send() {
+        if questions != nil { answer(); return }
         guard hasText, let replyAction else { return }
         model.choose(replyAction)
         Task { await model.sendReply() }
@@ -584,7 +637,7 @@ private struct AgentStrip: View {
 
 // MARK: - Small pieces
 
-private struct LinkTextStyle: ButtonStyle {
+struct LinkTextStyle: ButtonStyle {
     @State private var hovered = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

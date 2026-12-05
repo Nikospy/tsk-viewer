@@ -21,6 +21,24 @@ public enum BoardTimes {
         return parse(data)
     }
 
+    /// Times and notes in one read; `tsk list` gives no notes, and the list needs them for the agent signals.
+    public static func readBoard(environment: [String: String] = ProcessInfo.processInfo.environment)
+        -> (times: [String: TaskTimes], notes: [String: String]) {
+        guard let data = try? Data(contentsOf: storeURL(environment: environment)) else { return ([:], [:]) }
+        return (parse(data), notes(data))
+    }
+
+    /// Notes keyed like `TskTask.id`; a reshaped file gives none.
+    public static func notes(_ data: Data) -> [String: String] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tasks = root["tasks"] as? [[String: Any]] else { return [:] }
+        var notes: [String: String] = [:]
+        for task in tasks {
+            if let number = task["number"] as? Int, let text = task["notes"] as? String { notes["T\(number)"] = text }
+        }
+        return notes
+    }
+
     /// Keyed like `TskTask.id`. tsk stores a moment as `[seconds, nanoseconds]`.
     public static func parse(_ data: Data) -> [String: TaskTimes] {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

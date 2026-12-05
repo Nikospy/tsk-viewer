@@ -11,11 +11,16 @@ final class ViewerModel: ObservableObject {
         var retry: StatusRetry?
         var message: String?
         var requiresInspection = false
+        /// Chosen options per question id; starts at the agent's recommendation.
+        var picks: [Int: Set<Int>] = [:]
+        var picksStarted = false
     }
 
     @Published var tasks: [TskTask] = []
     /// When each task was added and last changed, keyed by task id; empty when the board file is unreadable.
     @Published var times: [String: TaskTimes] = [:]
+    /// Notes from the board file, for the list's agent signals; `tsk list` carries none.
+    @Published var boardNotes: [String: String] = [:]
     @Published var selectedID: String?
     @Published var details: [String: Detail] = [:]
     @Published var includeOthers = false
@@ -62,6 +67,63 @@ final class ViewerModel: ObservableObject {
         let client = TskClient(executablePath: path.isEmpty ? nil : path)
         self.client = client
         service = TaskActionService(client: client)
+    }
+
+    /// Why a waiting task may be dead weight. Herdr's answer counts only when it was readable.
+    func health(_ task: TskTask) -> [TaskHealth] {
+        let notes = details[task.id]?.task.notes ?? boardNotes[task.id] ?? task.notes
+        return TaskHealth.signals(notes: notes, status: task.status, updated: times[task.id]?.updated,
+                                  livePanes: agentError == nil ? Set(agents.map(\.paneID)) : nil)
+    }
+
+    /// Questions the agent asked, only while the task is blocked: other statuses have nothing to answer.
+    func parsed(_ detail: Detail) -> ParsedNotes? {
+        guard detail.task.status == .blocked else { return nil }
+        let parsed = QuestionParser.parse(detail.task.notes)
+        return parsed.questions.isEmpty ? nil : parsed
+    }
+
+    /// Agents title a blocked task with the start of the question; then the question itself is the headline.
+    func titleRepeatsQuestion(_ detail: Detail) -> Bool {
+        guard let first = parsed(detail)?.questions.first else { return false }
+        let title = detail.task.title.replacingOccurrences(of: #"\s*\(\+\d+\)$"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: " …."))
+        return title.count >= 12 && first.text.hasPrefix(title)
+    }
+
+    func picks(_ detail: Detail, _ questions: [AgentQuestion]) -> [Int: Set<Int>] {
+        detail.picksStarted ? detail.picks : Dictionary(uniqueKeysWithValues: questions.map { ($0.id, $0.recommendedIDs) })
+    }
+
+    func pick(_ option: QuestionOption, in question: AgentQuestion, questions: [AgentQuestion]) {
+        guard let id = selectedID, let detail = details[id], !saving else { return }
+        var current = picks(detail, questions)
+        var chosen = current[question.id] ?? []
+        if question.multiple {
+            if chosen.contains(option.id) { chosen.remove(option.id) } else { chosen.insert(option.id) }
+        } else {
+            chosen = [option.id]
+        }
+        current[question.id] = chosen
+        details[id]?.picks = current
+        details[id]?.picksStarted = true
+    }
+
+    /// Sends the picked options (and any typed comment) as one reply line, exactly like a typed reply.
+    func answer(_ questions: [AgentQuestion]) async {
+        guard let id = selectedID, let detail = details[id], !saving, detail.retry == nil, !detail.requiresInspection,
+              TaskAction.available(for: detail.task.status).contains(.reply),
+              let text = QuestionParser.reply(questions, picks: picks(detail, questions), comment: detail.reply) else { return }
+        details[id]?.reply = text
+        details[id]?.action = .reply
+        await perform(.reply, id: id)
+        // A failed save keeps the composed line in the field; the picks stay too.
+    }
+
+    func copyToClipboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        dispatch = ("→ " + L("copied: \(text)", pl: "skopiowano: \(text)"), true)
     }
 
     var attentionCount: Int { TaskGrouping.attentionCount(tasks) }
@@ -112,7 +174,9 @@ final class ViewerModel: ObservableObject {
             let fresh = try await client.listAll()
             guard !Task.isCancelled else { return }
             tasks = fresh
-            times = await Task.detached { BoardTimes.read() }.value
+            let board = await Task.detached { BoardTimes.readBoard() }.value
+            times = board.times
+            boardNotes = board.notes
             error = nil
             lastRefresh = Date()
             notify?(detector.consume(.success(fresh)))

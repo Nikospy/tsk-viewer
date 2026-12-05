@@ -55,6 +55,16 @@ Odpytywanie działa w tle, domyślnie co 10 s (ustawienia: 2–3600 s). Ręczne 
 
 Każdy wiersz pokazuje, kiedy zadanie dodano; szczegóły dokładają ostatnią zmianę. `tsk list --json` nie podaje dat, więc tylko one są czytane z pliku tablicy (`$TSK_STATE_DIR/tsk.json`, inaczej `~/.tsk/tsk.json`), nigdy zapisywane. Gdy pliku nie ma albo zmieni się jego układ, daty znikają, a reszta działa dalej.
 
+## Pytania jako wybór
+
+Gdy notatki zadania `blocked` mają pytanie w kształcie, którego używają agenci (opcjonalny `**Nagłówek:**` z pytaniem, potem co najmniej dwie linie `- Etykieta (Recommended): co się stanie`, ewentualnie `Rekomendacja: Etykieta`), szczegóły pokazują opcje do wyboru z zaznaczoną rekomendacją. „Wyślij odpowiedź” (⌘⏎) dopisuje jedną linię `Odp: Nagłówek: Etykieta; …`, zmienia status na `ready` i powiadamia agenta, tak jak wpisana odpowiedź; tekst z pola idzie jako komentarz. Kilka rekomendowanych opcji oznacza wybór wielokrotny. Notatki, których parser nie rozpozna, zostają tekstem, a odpowiedź własnymi słowami działa jak dotąd. Gdy tytuł zadania to tylko początek pytania, nagłówkiem staje się samo pytanie.
+
+Nad notatkami krótki blok mówi, skąd jest zadanie: projekt, kiedy padło pytanie i ile temu, czy z rozmowy bez odpowiedzi, linie `Od:` i `Cel:` oraz co agent zrobił w międzyczasie (`Założenie:`). Dla sesji poza Herdrem pozwala skopiować polecenie `claude --resume`.
+
+Na liście czekające zadania, które mogą być martwe, mają dopisek i są przygaszone: poza Herdrem (odpowiedź trafi tylko na tablicę), agent odszedł (podpisanego panelu już nie ma), poszedł dalej (agent przyjął założenie) i stoi od tygodnia lub dłużej. Notatki do tego aplikacja czyta z pliku tablicy, tylko do odczytu, jak daty.
+
+`TSKVIEWER_SNAPSHOT=/ścieżka.png [TSKVIEWER_SELECT=T12] .build/debug/TskViewer` rysuje panel poza ekranem do PNG i kończy; czyta tablicę, nic nie zapisuje.
+
 ## Decyzje i odpowiedzi
 
 | Status | Przycisk | Skutek |

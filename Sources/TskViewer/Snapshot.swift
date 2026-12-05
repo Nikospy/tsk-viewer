@@ -1,0 +1,29 @@
+import AppKit
+import SwiftUI
+
+/// `TSKVIEWER_SNAPSHOT=/path.png [TSKVIEWER_SELECT=T12]` renders the panel off screen to a PNG and quits.
+/// Read-only: it lists and reads tasks, never writes, and takes no focus, so a change can be checked by eye
+/// without opening the real panel on the user's screen.
+@MainActor
+enum Snapshot {
+    static func run(model: ViewerModel, path: String, select: String?) {
+        NSApp.setActivationPolicy(.prohibited)
+        Task {
+            await model.refresh()
+            if let id = select ?? model.groups.first?.tasks.first?.id { await model.select(id) }
+            let host = NSHostingView(rootView: ViewerPanel(model: model))
+            host.frame = NSRect(x: 0, y: 0, width: 780, height: 540)
+            let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 780, height: 540),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = host
+            window.orderFrontRegardless()
+            try? await Task.sleep(for: .seconds(1.5))
+            host.layoutSubtreeIfNeeded()
+            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            }
+            exit(0)
+        }
+    }
+}

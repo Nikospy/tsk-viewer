@@ -57,6 +57,16 @@ Polling runs in the background, every 10 s by default (2–3600 s). Manual refre
 
 Each row shows when the task was added; the detail adds when it last changed. `tsk list --json` has no dates, so only these are read from the board file (`$TSK_STATE_DIR/tsk.json`, else `~/.tsk/tsk.json`), never written. If the file is missing or its shape changes, the dates disappear and everything else keeps working.
 
+## Questions as choices
+
+When a `blocked` task's notes hold a question in the agents' shape (an optional `**Header:**` line with the question, then two or more `- Label (Recommended): what happens` lines, optionally `Recommendation: Label`), the detail shows each option as a choice with the recommendation preselected. “Send answer” (⌘⏎) appends one `Reply: Header: Label; …` line, moves the task to `ready` and tells the agent, exactly like a typed reply; text in the field rides along as a comment. Several recommended options make a question multi-choice. Notes the parser does not recognise stay as text and the free-text reply works as before. When the task title is just the start of the question, the question replaces it as the headline.
+
+Above the notes a short block says where the task comes from: the project, when it was asked and how long ago, whether it came from an unanswered conversation, `From:` and `Goal:` lines, and what the agent did meanwhile (`Assumption:` / `Założenie:`). For a session outside Herdr it offers to copy the `claude --resume` command.
+
+In the list, waiting tasks that may be dead weight carry a note and are dimmed: outside Herdr (the answer only lands on the board), agent gone (the signed pane no longer exists), went on (the agent continued with an assumption), and idle for a week or more. Notes for these come read-only from the board file, like the dates.
+
+`TSKVIEWER_SNAPSHOT=/path.png [TSKVIEWER_SELECT=T12] .build/debug/TskViewer` renders the panel off screen to a PNG and quits, reading the board without writing it.
+
 ## Decisions and replies
 
 | Status | Button | Effect |
