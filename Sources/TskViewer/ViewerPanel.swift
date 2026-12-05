@@ -179,6 +179,7 @@ private struct TaskRow: View {
 
     /// Nobody is waiting live: outside Herdr, the agent gone, or it already went on with an assumption.
     private var dormant: Bool { health.contains { if case .stale = $0 { false } else { true } } }
+    private var muted: Bool { !checked && (!task.status.needsAttention || dormant) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -201,10 +202,11 @@ private struct TaskRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.title)
                     .font(Theme.mono(13, .medium))
+                    .foregroundStyle(muted ? Theme.dim : Theme.text)
                     .lineLimit(1).truncationMode(.tail)
-                (Text("\(task.id) · ").foregroundColor(Theme.faint)
+                (Text("\(task.id) · ").foregroundColor(selected ? Theme.dim : Theme.faint)
                     + Text(task.status.terminalLabel).foregroundColor(task.status.tint)
-                    + Text(times.map { " · " + BoardTimes.label($0.created) } ?? "").foregroundColor(Theme.faint))
+                    + Text(times.map { " · " + BoardTimes.label($0.created) } ?? "").foregroundColor(selected ? Theme.dim : Theme.faint))
                     .font(Theme.mono(11.5))
                     .lineLimit(1)
                     .help(times.map { L("added ", pl: "dodane ") + BoardTimes.label($0.created)
@@ -212,7 +214,7 @@ private struct TaskRow: View {
                 // Signals that nobody may be waiting any more: the user can archive these without reading them.
                 if !health.isEmpty {
                     Text(health.map(\.label).joined(separator: " · "))
-                        .font(Theme.mono(11)).foregroundStyle(Theme.ask.opacity(0.85))
+                        .font(Theme.mono(11)).foregroundStyle(selected ? Theme.dim : Theme.faint)
                         .lineLimit(1).truncationMode(.tail)
                 }
             }
@@ -223,7 +225,7 @@ private struct TaskRow: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(selected ? Theme.selection : hovered ? Theme.hover : .clear)
         )
-        .opacity((task.status.needsAttention && !dormant) || checked ? 1 : 0.6)
+        // Muting by colour, not opacity: opacity took the meta line below 3:1.
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)

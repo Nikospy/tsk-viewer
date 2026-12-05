@@ -86,19 +86,19 @@ struct QuestionsView: View {
 
     var body: some View {
         let picks = model.picks(detail, questions)
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 24) {
             ForEach(questions) { q in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     if let header = q.header {
                         Text(header.lowercased() + (q.multiple ? L(" · pick any", pl: " · wybierz dowolne") : ""))
                             .font(Theme.mono(11.5)).foregroundStyle(Theme.faint)
                     }
                     Text(inline(q.text))
-                        .font(Theme.mono(questions.count == 1 ? 15 : 13.5, .semibold))
+                        .font(Theme.mono(questions.count == 1 ? 15 : 13, .semibold))
                         .lineSpacing(4)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
-                        .padding(.bottom, 4)
+                        .padding(.bottom, 8)
                     ForEach(q.options) { option in
                         OptionRow(option: option, multiple: q.multiple, chosen: picks[q.id]?.contains(option.id) ?? false) {
                             model.pick(option, in: q, questions: questions)
@@ -133,12 +133,12 @@ private struct OptionRow: View {
                         Text(option.label).font(Theme.mono(13, .medium))
                             .foregroundStyle(chosen ? Theme.text : Theme.dim)
                         if option.recommended {
-                            Text(L("recommended", pl: "rekomendacja")).font(Theme.mono(10.5))
-                                .foregroundStyle(Theme.accent.opacity(0.8))
+                            Text(L("recommended", pl: "rekomendacja")).font(Theme.mono(11))
+                                .foregroundStyle(chosen ? Theme.dim : Theme.faint)
                         }
                     }
                     if !option.detail.isEmpty {
-                        Text(option.detail).font(Theme.mono(12)).foregroundStyle(Theme.faint)
+                        Text(option.detail).font(Theme.mono(12)).foregroundStyle(chosen ? Theme.dim : Theme.faint)
                             .lineSpacing(3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -146,11 +146,9 @@ private struct OptionRow: View {
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 10).padding(.vertical, 8)
+            .padding(.horizontal, 8).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(chosen ? Theme.selection : hovered ? Theme.hover : .clear))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(chosen ? Theme.accent.opacity(0.35) : Theme.line, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

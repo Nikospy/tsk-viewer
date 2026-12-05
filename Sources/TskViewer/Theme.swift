@@ -12,7 +12,7 @@ enum Theme {
     static let line = Color(hex: 0x2E2B27)
     static let text = Color(hex: 0xECE7DF)
     static let dim = Color(hex: 0xABA397)
-    static let faint = Color(hex: 0x878075)
+    static let faint = Color(hex: 0x8F887D)  // ≥ 4.5:1 on panel, side, raised and hover; on the selection use dim
     static let accent = Color(hex: 0xE8B062)
     static let accentHover = Color(hex: 0xF2C07E)
     static let accentText = Color(hex: 0x1B1408)
