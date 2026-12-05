@@ -298,9 +298,6 @@ private struct TaskDetail: View {
                     if let error = model.detailError {
                         Callout(text: error, color: Theme.danger).padding(.top, Theme.space(18))
                     }
-                    if let message = detail.message {
-                        Callout(text: message, color: Theme.dim).padding(.top, Theme.space(18))
-                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.space(28)).padding(.vertical, Theme.space(22))
@@ -353,6 +350,16 @@ private struct ActionBar: View {
             Hairline()
             AgentStrip(model: model)
                 .padding(.horizontal, Theme.space(16)).padding(.top, Theme.space(10))
+            // The outcome of the last action sits by the button that caused it; below the notes nobody saw it.
+            if let message = detail.message {
+                Text(message)
+                    .font(Theme.mono(12))
+                    .foregroundStyle(message == L("Saved.", pl: "Zapisano.") ? Theme.ok : Theme.ask)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Theme.space(16)).padding(.top, Theme.space(8))
+            }
             Group {
                 if detail.requiresInspection {
                     inspection

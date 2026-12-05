@@ -113,11 +113,18 @@ final class ViewerModel: ObservableObject {
     func answer(_ questions: [AgentQuestion]) async {
         guard let id = selectedID, let detail = details[id], !saving, detail.retry == nil, !detail.requiresInspection,
               TaskAction.available(for: detail.task.status).contains(.reply),
-              let text = QuestionParser.reply(questions, picks: picks(detail, questions), comment: detail.reply) else { return }
-        details[id]?.reply = text
+              let text = QuestionParser.reply(questions, picks: picks(detail, questions), comment: detail.reply) else {
+            // A press that does nothing must leave a trace, both on screen and in the log.
+            let d = selectedID.flatMap { details[$0] }
+            ActionLog.write("\(selectedID ?? "-") answer ignored · saving \(saving) · retry \(d?.retry != nil) · inspection \(d?.requiresInspection ?? false) · status \(d?.task.status.rawValue ?? "?")")
+            if let id = selectedID, !saving {
+                details[id]?.message = L("Nothing sent: finish the step shown below first.", pl: "Nic nie wysłano: najpierw dokończ krok pokazany niżej.")
+            }
+            return
+        }
         details[id]?.action = .reply
-        await perform(.reply, id: id)
-        // A failed save keeps the composed line in the field; the picks stay too.
+        await perform(.reply, id: id, reply: text)
+        // The field keeps only what the user typed; on failure the picks stay and a retry composes the same line.
     }
 
     func copyToClipboard(_ text: String) {
@@ -327,6 +334,7 @@ final class ViewerModel: ObservableObject {
             return
         }
         let result = await herdr.send(text, to: agent)
+        ActionLog.write("\(task.id) send to \(agent.paneID) → \(result.message)")
         if result == .delivered {
             report(result, to: agent, what: task.id)
         } else {
@@ -397,11 +405,13 @@ final class ViewerModel: ObservableObject {
         await perform(action, id: id)
     }
 
-    private func perform(_ action: TaskAction, id: String) async {
+    private func perform(_ action: TaskAction, id: String, reply override: String? = nil) async {
         guard !saving, let detail = details[id] else { return }
         saving = true
-        let commented = action.appendsReply(detail.reply)
-        let result = await service.perform(action, on: detail.task, reply: detail.reply)
+        let reply = override ?? detail.reply
+        let commented = action.appendsReply(reply)
+        let result = await service.perform(action, on: detail.task, reply: reply)
+        ActionLog.write("\(id) \(action.rawValue) → \(result.outcome) · \(result.message) · status \(result.task?.status.rawValue ?? "?") · retry \(result.retry != nil) · mutation \(result.mutation.map { "\($0)" } ?? "none")")
         apply(result, id: id)
         if result.outcome == .completed {
             if let target = action.targetStatus {
@@ -420,6 +430,7 @@ final class ViewerModel: ObservableObject {
         guard !saving, let id = selectedID, let retry = details[id]?.retry else { return }
         saving = true
         let result = await service.retryStatus(retry)
+        ActionLog.write("\(id) retryStatus → \(result.outcome) · \(result.message) · status \(result.task?.status.rawValue ?? "?")")
         apply(result, id: id)
         if result.outcome == .completed {
             lastCommand = "tsk status \(id) \(retry.targetStatus.rawValue)"
@@ -464,5 +475,22 @@ final class ViewerModel: ObservableObject {
             details[id]?.message = L("State read. Check the kept text before starting a new reply.", pl: "Stan odczytany. Zachowany tekst sprawdź przed rozpoczęciem nowej odpowiedzi.")
             detailError = nil
         } catch { detailError = error.localizedDescription }
+    }
+}
+
+/// Every write and message attempt, one line each, so a failure the user reports can be traced afterwards.
+enum ActionLog {
+    static let url = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Logs/TskViewer/actions.log")
+
+    static func write(_ line: String) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let data = Data("\(stamp) \(line.replacingOccurrences(of: "\n", with: " "))\n".utf8)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile(); handle.write(data); try? handle.close()
+        } else {
+            try? data.write(to: url)
+        }
     }
 }
