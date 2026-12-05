@@ -29,24 +29,16 @@ enum Theme {
     /// The font the user runs in iTerm2; falls back to the system monospace when it is not installed.
     private static let hasMono = NSFont(name: "iAWriterMonoV-Regular", size: 13) != nil
 
-    /// Type and spacing scales under evaluation: "current" (as accepted), "A" (12/14/16/20, canon) or "B" (11/13/15/17, dense).
-    /// Both variants use four sizes, two weights and the 4/8/16/24/32 spacing scale.
-    static let scale = ProcessInfo.processInfo.environment["TSKVIEWER_TYPE"] ?? "current"
-
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         let size = typeSize(size), weight = typeWeight(weight)
         return hasMono ? .custom("iA Writer Mono V", size: size).weight(weight)
             : .system(size: size, weight: weight, design: .monospaced)
     }
 
-    /// Requested sizes fall into four steps: caption, body, heading, title.
+    /// Four sizes, picked by the user over a stricter 12/14/16/20 (2026-12-05): the fixed 780×540 panel
+    /// keeps whole dates and more of each option. Requested sizes fall into caption, body, heading, title.
     static func typeSize(_ size: CGFloat) -> CGFloat {
-        let steps: [CGFloat]
-        switch scale {
-        case "A": steps = [12, 14, 16, 20]
-        case "B": steps = [11, 13, 15, 17]
-        default: return size
-        }
+        let steps: [CGFloat] = [11, 13, 15, 17]
         switch size {
         case ..<12.5: return steps[0]
         case ..<14.5: return steps[1]
@@ -55,13 +47,14 @@ enum Theme {
         }
     }
 
+    /// Two weights: regular and semibold.
     static func typeWeight(_ weight: Font.Weight) -> Font.Weight {
-        scale == "current" || weight == .regular ? weight : .semibold
+        weight == .regular ? weight : .semibold
     }
 
     /// Spacing snaps to 4, 8, 16, 24, 32; 0–2 stay for hairlines and optical nudges.
     static func space(_ value: CGFloat) -> CGFloat {
-        guard scale != "current", value > 2 else { return value }
+        guard value > 2 else { return value }
         return [4, 8, 16, 24, 32, 48].min { abs($0 - value) < abs($1 - value) || (abs($0 - value) == abs($1 - value) && $0 < $1) }!
     }
 }
