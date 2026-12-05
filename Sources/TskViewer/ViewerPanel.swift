@@ -511,7 +511,9 @@ private struct ActionBar: View {
             guard let line = pickedReply else {
                 return L("pick an answer to every question", pl: "wybierz odpowiedź na każde pytanie")
             }
-            let to = model.targetAgent.map { " → " + ($0.name ?? $0.folder) } ?? ""
+            let outside = NoteContext.read(detail.task.notes).outsideHerdr
+            let to = model.targetAgent.map { " → " + ($0.name ?? $0.folder) }
+                ?? (outside ? L(" → board only, the agent runs outside Herdr", pl: " → tylko tablica, agent działa poza Herdrem") : "")
             return "⌘⏎ \(Language.current.replyPrefix) \(line)\(to)"
         }
         let quick = "⌘⏎ " + (quickAction?.title.lowercased() ?? "")
