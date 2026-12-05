@@ -7,12 +7,20 @@ repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 src="$repo_root/build/TskViewer.app"
 dest="${HERDR_PLUGIN_STATE_DIR:?run through Herdr}/TskViewer.app"
 
-if pgrep -xq TskViewer; then
-    exit 0
-fi
 if [[ ! -d "$src" ]]; then
+    pgrep -xq TskViewer && exit 0
     printf 'Missing %s, run scripts/build-app.sh first\n' "$src" >&2
     exit 1
+fi
+if pgrep -xq TskViewer; then
+    # Running the current build: nothing to do. Running an older one: quit it so the new build starts,
+    # otherwise a rebuilt app never reaches the user.
+    if cmp -s "$src/Contents/MacOS/TskViewer" "$dest/Contents/MacOS/TskViewer"; then
+        exit 0
+    fi
+    osascript -e 'quit app id "dev.tsk-viewer.TskViewer"' >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -xq TskViewer || break; sleep 0.5; done
+    pkill -x TskViewer || true
 fi
 if ! cmp -s "$src/Contents/MacOS/TskViewer" "$dest/Contents/MacOS/TskViewer"; then
     rm -rf -- "$dest"
