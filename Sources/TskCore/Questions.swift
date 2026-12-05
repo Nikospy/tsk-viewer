@@ -221,3 +221,52 @@ public enum TaskHealth: Equatable, Sendable {
         return result
     }
 }
+
+/// What a `review` task hands back: what the user must do now and what was done, from the agents' note lines.
+public struct HandOver: Equatable, Sendable {
+    /// The last `Czeka:` line (or its variants): the decision or check the agent waits for.
+    public let waiting: String?
+    /// The last `Zrobione:` line: what was done, where, which commit.
+    public let done: String?
+    /// Absolute paths named in those two lines, in order, without duplicates.
+    public let paths: [String]
+    /// Notes without the two lines shown above them.
+    public let rest: String
+
+    static let waitingPrefixes = ["Czeka na gracza:", "Czeka na usera:", "Czeka:", "Od ciebie:", "Odpowiedz:", "Waiting:", "Waiting for:"]
+    static let donePrefixes = ["Zrobione:", "Done:"]
+
+    /// Nil when the notes carry neither line, so the view shows the notes as before.
+    public static func read(_ notes: String) -> HandOver? {
+        let lines = notes.components(separatedBy: .newlines)
+        func last(_ prefixes: [String]) -> (Int, String)? {
+            for (i, raw) in lines.enumerated().reversed() {
+                let line = raw.trimmingCharacters(in: .whitespaces)
+                if let p = prefixes.first(where: { line.hasPrefix($0) }) {
+                    let value = line.dropFirst(p.count).trimmingCharacters(in: .whitespaces)
+                    if !value.isEmpty { return (i, value) }
+                }
+            }
+            return nil
+        }
+        let waiting = last(waitingPrefixes), done = last(donePrefixes)
+        guard waiting != nil || done != nil else { return nil }
+        var paths: [String] = []
+        for text in [waiting?.1, done?.1].compactMap({ $0 }) {
+            for path in Self.paths(in: text) where !paths.contains(path) { paths.append(path) }
+        }
+        let used = Set([waiting?.0, done?.0].compactMap { $0 })
+        let rest = lines.enumerated().filter { !used.contains($0.offset) }.map(\.element)
+            .joined(separator: "\n").trimmingCharacters(in: .newlines)
+        return HandOver(waiting: waiting?.1, done: done?.1, paths: paths, rest: rest)
+    }
+
+    static func paths(in text: String) -> [String] {
+        // Absolute paths, and repo-relative file paths such as context/changes/x/plan.md.
+        let pattern = #"(?:~|/(?:Users|private|Volumes|opt|tmp))/[^\s,;()`'"„”]+|(?<![/\w.])[\w.-]+(?:/[\w.-]+)+\.[A-Za-z]{1,5}\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
+            Range($0.range, in: text).map { String(text[$0]).trimmingCharacters(in: CharacterSet(charactersIn: ".:")) }
+        }
+    }
+}

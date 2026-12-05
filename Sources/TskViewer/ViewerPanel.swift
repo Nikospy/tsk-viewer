@@ -282,6 +282,11 @@ private struct TaskDetail: View {
                             if !parsed.rest.isEmpty {
                                 NotesView(source: parsed.rest).padding(.top, 18)
                             }
+                        } else if detail.task.status == .review, let handOver = HandOver.read(detail.task.notes) {
+                            HandOverView(handOver: handOver, project: detail.task.project)
+                            if !handOver.rest.isEmpty {
+                                NotesView(source: handOver.rest).padding(.top, 24)
+                            }
                         } else if detail.task.notes.isEmpty {
                             Text(L("no notes", pl: "brak notatek")).foregroundStyle(Theme.faint)
                         } else {

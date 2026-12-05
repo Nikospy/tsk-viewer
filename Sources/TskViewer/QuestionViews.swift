@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import TskCore
 
@@ -154,5 +155,64 @@ private struct OptionRow: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
+    }
+}
+
+/// A `review` task leads with what the user must do, then what was done, then the files to open.
+struct HandOverView: View {
+    let handOver: HandOver
+    /// The task's repository, for relative paths.
+    let project: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let waiting = handOver.waiting {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L("waiting for you", pl: "czeka na ciebie")).font(Theme.mono(11)).foregroundStyle(Theme.faint)
+                    Text(inline(waiting))
+                        .font(Theme.mono(15, .semibold))
+                        .lineSpacing(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            }
+            if let done = handOver.done {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L("done", pl: "zrobione")).font(Theme.mono(11)).foregroundStyle(Theme.faint)
+                    Text(inline(done))
+                        .font(Theme.mono(13))
+                        .foregroundStyle(Theme.dim)
+                        .lineSpacing(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            }
+            let existing = handOver.paths.filter { FileManager.default.fileExists(atPath: expand($0)) }
+            if !existing.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L("open", pl: "otwórz")).font(Theme.mono(11)).foregroundStyle(Theme.faint)
+                    ForEach(existing, id: \.self) { path in
+                        Button {
+                            NSWorkspace.shared.open(URL(fileURLWithPath: expand(path)))
+                        } label: {
+                            Text(URL(fileURLWithPath: path).lastPathComponent)
+                                .frame(minHeight: 24)
+                        }
+                        .buttonStyle(LinkTextStyle())
+                        .help(path)
+                    }
+                }
+            }
+        }
+    }
+
+    private func expand(_ path: String) -> String {
+        let full = (path as NSString).expandingTildeInPath
+        guard !full.hasPrefix("/"), let project else { return full }
+        return URL(fileURLWithPath: project).appendingPathComponent(full).path
+    }
+
+    private func inline(_ text: String) -> AttributedString {
+        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
     }
 }

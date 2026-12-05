@@ -61,6 +61,8 @@ Gdy notatki zadania `blocked` mają pytanie w kształcie, którego używają age
 
 Nad notatkami krótki blok mówi, skąd jest zadanie: projekt, kiedy padło pytanie i ile temu, czy z rozmowy bez odpowiedzi, linie `Od:` i `Cel:` oraz co agent zrobił w międzyczasie (`Założenie:`). Dla sesji poza Herdrem pozwala skopiować polecenie `claude --resume`.
 
+Zadanie `review` zaczyna się od tego, na co czeka agent (ostatnia linia `Czeka:`), dużym pismem, potem co zrobione (`Zrobione:`), potem linki otwierające pliki z tych linii; ścieżki względne liczą się od folderu projektu. Reszta notatek jest niżej.
+
 Na liście czekające zadania, które mogą być martwe, mają dopisek i są przygaszone: poza Herdrem (odpowiedź trafi tylko na tablicę), agent odszedł (podpisanego panelu już nie ma), poszedł dalej (agent przyjął założenie) i stoi od tygodnia lub dłużej. Notatki do tego aplikacja czyta z pliku tablicy, tylko do odczytu, jak daty.
 
 `TSKVIEWER_SNAPSHOT=/ścieżka.png [TSKVIEWER_SELECT=T12] .build/debug/TskViewer` rysuje panel poza ekranem do PNG i kończy; czyta tablicę, nic nie zapisuje.

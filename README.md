@@ -63,6 +63,8 @@ When a `blocked` task's notes hold a question in the agents' shape (an optional 
 
 Above the notes a short block says where the task comes from: the project, when it was asked and how long ago, whether it came from an unanswered conversation, `From:` and `Goal:` lines, and what the agent did meanwhile (`Assumption:` / `Założenie:`). For a session outside Herdr it offers to copy the `claude --resume` command.
 
+A `review` task leads with what the agent waits for (its last `Czeka:` / `Waiting:` line) in large type, then what was done (`Zrobione:` / `Done:`), then links that open the files named in those lines; repo-relative paths resolve against the task's project. The rest of the notes follows below.
+
 In the list, waiting tasks that may be dead weight carry a note and are dimmed: outside Herdr (the answer only lands on the board), agent gone (the signed pane no longer exists), went on (the agent continued with an assumption), and idle for a week or more. Notes for these come read-only from the board file, like the dates.
 
 `TSKVIEWER_SNAPSHOT=/path.png [TSKVIEWER_SELECT=T12] .build/debug/TskViewer` renders the panel off screen to a PNG and quits, reading the board without writing it.

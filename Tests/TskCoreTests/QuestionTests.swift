@@ -130,3 +130,21 @@ Herdr: w61:p1
         _ = NoteContext.read(notes)
     }
 }
+
+@Test func readsHandOver() throws {
+    let notes = """
+    Wynik: wiadomo, które timeouty były za niskim limitem.
+    Zrobione: research w /Users/admin/dev/x/research.md, main ebcae67.
+    Herdr: w5Q:p4N
+    Czeka: decyzja gracza o limitach, lista: /Users/admin/dev/x/lista.md.
+    """
+    let h = try #require(HandOver.read(notes))
+    #expect(h.waiting == "decyzja gracza o limitach, lista: /Users/admin/dev/x/lista.md.")
+    #expect(h.done == "research w /Users/admin/dev/x/research.md, main ebcae67.")
+    #expect(h.paths == ["/Users/admin/dev/x/lista.md", "/Users/admin/dev/x/research.md"])
+    #expect(h.rest == "Wynik: wiadomo, które timeouty były za niskim limitem.\nHerdr: w5Q:p4N")
+    #expect(HandOver.read("Plan: coś\nUstalenie: x") == nil)
+    #expect(HandOver.paths(in: "research context/changes/t/research.md (main ebcae67), 3 z 4") == ["context/changes/t/research.md"])
+    // The latest line wins: an older Zrobione stays in the notes.
+    #expect(HandOver.read("Zrobione: stare\nZrobione: nowe")?.done == "nowe")
+}
