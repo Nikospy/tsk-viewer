@@ -50,19 +50,19 @@ struct NotesView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: Theme.space(5)) {
             ForEach(blocks) { block in
                 if block.isReply {
                     reply(block.text)
                 } else if block.isCode {
                     ScrollView(.horizontal) {
-                        Text(block.text).font(Theme.mono(12)).padding(10)
+                        Text(block.text).font(Theme.mono(12)).padding(Theme.space(10))
                     }
                     .background(Theme.code, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 } else if block.text.isEmpty {
                     Color.clear.frame(height: 6)
                 } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.space(10)) {
                         if let marker = block.marker { Text(marker).foregroundStyle(Theme.faint) }
                         Text(inline(block.text)).frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -77,13 +77,13 @@ struct NotesView: View {
 
     /// The user's own `Odp:` / `Reply:` lines read as prompt replies, not as note text.
     private func reply(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.space(8)) {
             Text(Theme.replyMarker).font(Theme.mono(13, .bold)).foregroundStyle(Theme.accent)
             Text(inline(text)).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
+        .padding(.horizontal, Theme.space(12)).padding(.vertical, Theme.space(8))
         .background(Theme.selection, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .padding(.vertical, 5)
+        .padding(.vertical, Theme.space(5))
     }
 
     private func inline(_ text: String) -> AttributedString {

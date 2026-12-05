@@ -11,7 +11,7 @@ struct ContextBlock: View {
 
     var body: some View {
         let c = context
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: Theme.space(5)) {
             Text(origin(c)).foregroundStyle(Theme.dim)
             agentLine(c)
             if let from = c.from { labelled(L("from", pl: "od"), from) }
@@ -25,7 +25,7 @@ struct ContextBlock: View {
         .font(Theme.mono(12))
         .lineSpacing(3)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 12).padding(.vertical, 9)
+        .padding(.horizontal, Theme.space(12)).padding(.vertical, Theme.space(9))
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .leading) { Rectangle().fill(Theme.line).frame(width: 2) }
     }
@@ -45,7 +45,7 @@ struct ContextBlock: View {
 
     @ViewBuilder private func agentLine(_ c: NoteContext) -> some View {
         if c.outsideHerdr {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.space(10)) {
                 Text(L("Agent outside Herdr: the answer lands only on the board.",
                        pl: "Agent poza Herdrem: odpowiedź trafi tylko na tablicę."))
                     .foregroundStyle(Theme.ask)
@@ -87,9 +87,9 @@ struct QuestionsView: View {
 
     var body: some View {
         let picks = model.picks(detail, questions)
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: Theme.space(24)) {
             ForEach(questions) { q in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Theme.space(4)) {
                     if let header = q.header {
                         Text(header.lowercased() + (q.multiple ? L(" · pick any", pl: " · wybierz dowolne") : ""))
                             .font(Theme.mono(11.5)).foregroundStyle(Theme.faint)
@@ -99,7 +99,7 @@ struct QuestionsView: View {
                         .lineSpacing(4)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
-                        .padding(.bottom, 8)
+                        .padding(.bottom, Theme.space(8))
                     ForEach(q.options) { option in
                         OptionRow(option: option, multiple: q.multiple, chosen: picks[q.id]?.contains(option.id) ?? false) {
                             model.pick(option, in: q, questions: questions)
@@ -125,12 +125,12 @@ private struct OptionRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.space(10)) {
                 Text(multiple ? (chosen ? "[x]" : "[ ]") : (chosen ? "(•)" : "( )"))
                     .font(Theme.mono(13, .bold))
                     .foregroundStyle(chosen ? Theme.accent : Theme.faint)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                VStack(alignment: .leading, spacing: Theme.space(3)) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.space(8)) {
                         Text(option.label).font(Theme.mono(13, .medium))
                             .foregroundStyle(chosen ? Theme.text : Theme.dim)
                         if option.recommended {
@@ -147,7 +147,7 @@ private struct OptionRow: View {
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 8).padding(.vertical, 8)
+            .padding(.horizontal, Theme.space(8)).padding(.vertical, Theme.space(8))
             .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(chosen ? Theme.selection : hovered ? Theme.hover : .clear))
             .contentShape(Rectangle())
@@ -165,9 +165,9 @@ struct HandOverView: View {
     let project: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.space(16)) {
             if let waiting = handOver.waiting {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Theme.space(4)) {
                     Text(L("waiting for you", pl: "czeka na ciebie")).font(Theme.mono(11)).foregroundStyle(Theme.faint)
                     Text(inline(waiting))
                         .font(Theme.mono(15, .semibold))
@@ -177,7 +177,7 @@ struct HandOverView: View {
                 }
             }
             if let done = handOver.done {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Theme.space(4)) {
                     Text(L("done", pl: "zrobione")).font(Theme.mono(11)).foregroundStyle(Theme.faint)
                     Text(inline(done))
                         .font(Theme.mono(13))
@@ -189,7 +189,7 @@ struct HandOverView: View {
             }
             let existing = handOver.paths.filter { FileManager.default.fileExists(atPath: expand($0)) }
             if !existing.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Theme.space(4)) {
                     Text(L("open", pl: "otwórz")).font(Theme.mono(11)).foregroundStyle(Theme.faint)
                     ForEach(existing, id: \.self) { path in
                         Button {

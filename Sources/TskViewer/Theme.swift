@@ -29,9 +29,40 @@ enum Theme {
     /// The font the user runs in iTerm2; falls back to the system monospace when it is not installed.
     private static let hasMono = NSFont(name: "iAWriterMonoV-Regular", size: 13) != nil
 
+    /// Type and spacing scales under evaluation: "current" (as accepted), "A" (12/14/16/20, canon) or "B" (11/13/15/17, dense).
+    /// Both variants use four sizes, two weights and the 4/8/16/24/32 spacing scale.
+    static let scale = ProcessInfo.processInfo.environment["TSKVIEWER_TYPE"] ?? "current"
+
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        hasMono ? .custom("iA Writer Mono V", size: size).weight(weight)
+        let size = typeSize(size), weight = typeWeight(weight)
+        return hasMono ? .custom("iA Writer Mono V", size: size).weight(weight)
             : .system(size: size, weight: weight, design: .monospaced)
+    }
+
+    /// Requested sizes fall into four steps: caption, body, heading, title.
+    static func typeSize(_ size: CGFloat) -> CGFloat {
+        let steps: [CGFloat]
+        switch scale {
+        case "A": steps = [12, 14, 16, 20]
+        case "B": steps = [11, 13, 15, 17]
+        default: return size
+        }
+        switch size {
+        case ..<12.5: return steps[0]
+        case ..<14.5: return steps[1]
+        case ..<16.5: return steps[2]
+        default: return steps[3]
+        }
+    }
+
+    static func typeWeight(_ weight: Font.Weight) -> Font.Weight {
+        scale == "current" || weight == .regular ? weight : .semibold
+    }
+
+    /// Spacing snaps to 4, 8, 16, 24, 32; 0–2 stay for hairlines and optical nudges.
+    static func space(_ value: CGFloat) -> CGFloat {
+        guard scale != "current", value > 2 else { return value }
+        return [4, 8, 16, 24, 32, 48].min { abs($0 - value) < abs($1 - value) || (abs($0 - value) == abs($1 - value) && $0 < $1) }!
     }
 }
 

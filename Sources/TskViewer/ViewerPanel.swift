@@ -7,7 +7,7 @@ struct ViewerPanel: View {
     @ObservedObject var model: ViewerModel
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: Theme.space(0)) {
             toolbar
             Hairline()
             if let error = model.error { ErrorBanner(text: error) }
@@ -15,7 +15,7 @@ struct ViewerPanel: View {
                 BoardEmptyState(loading: model.loading && model.lastRefresh == nil, showingAll: model.includeOthers,
                                 dispatch: model.dispatch)
             } else {
-                HStack(spacing: 0) {
+                HStack(spacing: Theme.space(0)) {
                     sidebar.frame(width: 292)
                     Rectangle().fill(Theme.line).frame(width: 1)
                     detail.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -55,13 +55,13 @@ struct ViewerPanel: View {
     }
 
     private var toolbar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Theme.space(10)) {
             Text("tsk").font(Theme.mono(13, .bold)).foregroundStyle(Theme.accent)
             Text("~").foregroundStyle(Theme.faint)
             Text(L("waiting for me", pl: "czeka na mnie")).font(Theme.mono(13, .semibold))
             Text("[\(model.attentionCount)]").foregroundStyle(Theme.faint)
             Spacer()
-            HStack(spacing: 2) {
+            HStack(spacing: Theme.space(2)) {
                 Button(L("for me", pl: "dla mnie")) { model.includeOthers = false }
                     .buttonStyle(GhostButtonStyle(active: !model.includeOthers))
                 Button(L("all", pl: "wszystkie")) { model.includeOthers = true }
@@ -89,24 +89,24 @@ struct ViewerPanel: View {
             .frame(width: 26, height: 26)
             .help(L("More", pl: "Więcej"))
         }
-        .padding(.leading, 18).padding(.trailing, 12)
+        .padding(.leading, Theme.space(18)).padding(.trailing, Theme.space(12))
         .frame(height: 44)
     }
 
     private var sidebar: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: Theme.space(0)) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 1) {
+                LazyVStack(alignment: .leading, spacing: Theme.space(1)) {
                     ForEach(model.groups) { group in
-                        HStack(spacing: 8) {
+                        HStack(spacing: Theme.space(8)) {
                             Text(group.title)
                             DashedRule()
                             Text("\(group.tasks.count)")
                         }
                         .font(Theme.mono(11))
                         .foregroundStyle(Theme.faint)
-                        .padding(.horizontal, 10)
-                        .padding(.top, group.id == model.groups.first?.id ? 2 : 14).padding(.bottom, 6)
+                        .padding(.horizontal, Theme.space(10))
+                        .padding(.top, group.id == model.groups.first?.id ? 2 : 14).padding(.bottom, Theme.space(6))
                         ForEach(group.tasks) { task in
                             TaskRow(task: task, times: model.times[task.id], health: model.health(task),
                                     selected: model.selectedID == task.id,
@@ -123,7 +123,7 @@ struct ViewerPanel: View {
                         }
                     }
                 }
-                .padding(.horizontal, 8).padding(.vertical, 12)
+                .padding(.horizontal, Theme.space(8)).padding(.vertical, Theme.space(12))
             }
             .scrollIndicators(.never)
             Hairline()
@@ -133,7 +133,7 @@ struct ViewerPanel: View {
                         .lineLimit(1).truncationMode(.middle)
                         .textSelection(.enabled)
                 } else {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Theme.space(8)) {
                         Text("[x] \(model.checked.count) " + L("checked", pl: "zaznaczone")).foregroundStyle(Theme.accent)
                         Text("·")
                         Button(L("clear", pl: "wyczyść")) { model.clearChecks() }.buttonStyle(LinkTextStyle())
@@ -142,7 +142,7 @@ struct ViewerPanel: View {
             }
             .font(Theme.mono(11)).foregroundStyle(Theme.faint)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 18).padding(.vertical, 9)
+            .padding(.horizontal, Theme.space(18)).padding(.vertical, Theme.space(9))
         }
         .background(Theme.side)
         .disabled(model.saving)
@@ -155,11 +155,11 @@ struct ViewerPanel: View {
         } else if model.loadingDetail {
             ProgressView().controlSize(.small)
         } else if let error = model.detailError {
-            VStack(spacing: 6) {
+            VStack(spacing: Theme.space(6)) {
                 Text(L("cannot read the task", pl: "nie można odczytać zadania")).foregroundStyle(Theme.danger)
                 Text(error).font(Theme.mono(11.5)).foregroundStyle(Theme.dim).textSelection(.enabled)
             }
-            .padding(24)
+            .padding(Theme.space(24))
         } else {
             Text(L("pick a task", pl: "wybierz zadanie")).foregroundStyle(Theme.faint)
         }
@@ -182,7 +182,7 @@ private struct TaskRow: View {
     private var muted: Bool { !checked && (!task.status.needsAttention || dormant) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: Theme.space(10)) {
             // The status glyph turns into a checkbox on hover; ⌘-click on the row does the same.
             Group {
                 if checked || hovered {
@@ -199,7 +199,7 @@ private struct TaskRow: View {
             }
             .font(Theme.mono(13, .bold))
             .frame(width: 26, alignment: .leading)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: Theme.space(3)) {
                 Text(task.title)
                     .font(Theme.mono(13, .medium))
                     .foregroundStyle(muted ? Theme.dim : Theme.text)
@@ -220,7 +220,7 @@ private struct TaskRow: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10).padding(.vertical, 9)
+        .padding(.horizontal, Theme.space(10)).padding(.vertical, Theme.space(9))
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(selected ? Theme.selection : hovered ? Theme.hover : .clear)
@@ -252,9 +252,9 @@ private struct TaskDetail: View {
     let detail: ViewerModel.Detail
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: Theme.space(0)) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: Theme.space(0)) {
                     (Text("\(detail.task.id) · \(detail.task.projectName) · ").foregroundColor(Theme.faint)
                         + Text(detail.task.status.rawValue).foregroundColor(detail.task.status.tint))
                         .font(Theme.mono(11.5))
@@ -263,7 +263,7 @@ private struct TaskDetail: View {
                             + L(" · changed ", pl: " · zmienione ") + BoardTimes.label(times.updated))
                             .font(Theme.mono(11.5))
                             .foregroundStyle(Theme.faint)
-                            .padding(.top, 4)
+                            .padding(.top, Theme.space(4))
                     }
                     if !model.titleRepeatsQuestion(detail) {
                     Text(detail.task.title)
@@ -271,21 +271,21 @@ private struct TaskDetail: View {
                         .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
-                        .padding(.top, 10)
+                        .padding(.top, Theme.space(10))
                     }
                     if detail.task.status.needsAttention {
-                        ContextBlock(model: model, task: detail.task).padding(.top, 12)
+                        ContextBlock(model: model, task: detail.task).padding(.top, Theme.space(12))
                     }
                     Group {
                         if let parsed = model.parsed(detail) {
                             QuestionsView(model: model, detail: detail, questions: parsed.questions)
                             if !parsed.rest.isEmpty {
-                                NotesView(source: parsed.rest).padding(.top, 18)
+                                NotesView(source: parsed.rest).padding(.top, Theme.space(18))
                             }
                         } else if detail.task.status == .review, let handOver = HandOver.read(detail.task.notes) {
                             HandOverView(handOver: handOver, project: detail.task.project)
                             if !handOver.rest.isEmpty {
-                                NotesView(source: handOver.rest).padding(.top, 24)
+                                NotesView(source: handOver.rest).padding(.top, Theme.space(24))
                             }
                         } else if detail.task.notes.isEmpty {
                             Text(L("no notes", pl: "brak notatek")).foregroundStyle(Theme.faint)
@@ -293,17 +293,17 @@ private struct TaskDetail: View {
                             NotesView(source: detail.task.notes)
                         }
                     }
-                    .padding(.top, 16)
-                    if !detail.task.steps.isEmpty { steps.padding(.top, 18) }
+                    .padding(.top, Theme.space(16))
+                    if !detail.task.steps.isEmpty { steps.padding(.top, Theme.space(18)) }
                     if let error = model.detailError {
-                        Callout(text: error, color: Theme.danger).padding(.top, 18)
+                        Callout(text: error, color: Theme.danger).padding(.top, Theme.space(18))
                     }
                     if let message = detail.message {
-                        Callout(text: message, color: Theme.dim).padding(.top, 18)
+                        Callout(text: message, color: Theme.dim).padding(.top, Theme.space(18))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 28).padding(.vertical, 22)
+                .padding(.horizontal, Theme.space(28)).padding(.vertical, Theme.space(22))
             }
             .scrollIndicators(.never)
             ActionBar(model: model, detail: detail)
@@ -312,11 +312,11 @@ private struct TaskDetail: View {
 
     private var steps: some View {
         let done = detail.task.steps.filter(\.done).count
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: Theme.space(6)) {
             Text(L("steps", pl: "kroki") + " \(done)/\(detail.task.steps.count)")
                 .font(Theme.mono(11.5)).foregroundStyle(Theme.faint)
             ForEach(detail.task.steps) { step in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.space(10)) {
                     Text(step.done ? "[x]" : "[ ]").foregroundStyle(step.done ? Theme.ok : Theme.faint)
                     Text(step.title)
                         .strikethrough(step.done, color: Theme.faint)
@@ -349,10 +349,10 @@ private struct ActionBar: View {
     private var hasText: Bool { !detail.reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: Theme.space(0)) {
             Hairline()
             AgentStrip(model: model)
-                .padding(.horizontal, 16).padding(.top, 10)
+                .padding(.horizontal, Theme.space(16)).padding(.top, Theme.space(10))
             Group {
                 if detail.requiresInspection {
                     inspection
@@ -362,23 +362,23 @@ private struct ActionBar: View {
                     Text(L("view only — the agent changes this status", pl: "tylko do podglądu — ten status zmienia agent"))
                         .font(Theme.mono(12)).foregroundStyle(Theme.faint)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, Theme.space(6))
                 } else if replyAction == nil {
                     plainActions
                 } else {
                     composer
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
+            .padding(.horizontal, Theme.space(16)).padding(.top, Theme.space(8)).padding(.bottom, Theme.space(10))
         }
         .background(Theme.side)
         .disabled(model.saving)
     }
 
     private var composer: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.space(8)) {
+            HStack(spacing: Theme.space(10)) {
+                HStack(spacing: Theme.space(8)) {
                     Text(Theme.replyMarker).font(Theme.mono(13, .bold)).foregroundStyle(Theme.accent)
                     TextField("", text: Binding(get: { model.detail?.reply ?? "" }, set: { model.setReply($0) }),
                               prompt: Text(questions != nil ? L("comment, optional…", pl: "komentarz, opcjonalnie…")
@@ -399,7 +399,7 @@ private struct ActionBar: View {
                     .disabled(!hasText)
                     .help(replyAction?.title ?? "") }
                 }
-                .padding(.leading, 12).padding(.trailing, 6).frame(height: 38)
+                .padding(.leading, Theme.space(12)).padding(.trailing, Theme.space(6)).frame(height: 38)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.raised))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -431,8 +431,8 @@ private struct ActionBar: View {
 
     /// Statuses with nothing to answer: open can go to the agents' queue, every live task can be archived.
     private var plainActions: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: Theme.space(8)) {
+            HStack(spacing: Theme.space(10)) {
                 Text(detail.task.status == .open
                      ? L("inbox — no agent has it yet", pl: "skrzynka — żaden agent go jeszcze nie ma")
                      : L("the agent changes this status; you can archive the task", pl: "ten status zmienia agent; możesz zarchiwizować zadanie"))
@@ -446,7 +446,7 @@ private struct ActionBar: View {
 
     /// Archive sits apart from the primary action, small and on the right, behind its own "sure?".
     private var hintRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.space(10)) {
             Text(hint).font(Theme.mono(11)).foregroundStyle(Theme.faint)
                 .lineLimit(2).truncationMode(.tail).help(hint)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -535,7 +535,7 @@ private struct ActionBar: View {
     }
 
     private var retry: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Theme.space(12)) {
             Text(L("reply saved, status unchanged", pl: "odpowiedź zapisana, status bez zmian")).font(Theme.mono(12)).foregroundStyle(Theme.ask)
             Spacer()
             Button(L("retry status", pl: "ponów status")) { Task { await model.retryStatus() } }
@@ -545,7 +545,7 @@ private struct ActionBar: View {
     }
 
     private var inspection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.space(8)) {
             Text(L("unknown whether the reply was saved — check the notes before sending it again", pl: "nie wiadomo, czy odpowiedź się zapisała — sprawdź notatki, zanim wyślesz ją ponownie"))
                 .font(Theme.mono(12)).foregroundStyle(Theme.ask)
             if !detail.reply.isEmpty {
@@ -569,8 +569,8 @@ private struct AgentStrip: View {
     private var count: Int { model.dispatchTasks.count }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.space(5)) {
+            HStack(spacing: Theme.space(8)) {
                 Text(L("to agent ›", pl: "do agenta ›")).foregroundStyle(Theme.faint)
                 if model.agents.isEmpty {
                     Text(L("no herdr agents", pl: "brak agentów herdr")).foregroundStyle(Theme.faint)
@@ -620,7 +620,7 @@ private struct AgentStrip: View {
             Button(L("Name agents", pl: "Nazwij agentów")) { model.openAgentNames?() }
             Button(L("no agent", pl: "bez agenta")) { model.chooseAgent(nil) }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: Theme.space(6)) {
                 Text(model.targetAgent.map(model.agentLabel) ?? L("pick…", pl: "wybierz…"))
                     .foregroundStyle(model.targetAgent == nil ? Theme.faint : Theme.text)
                     .lineLimit(1).truncationMode(.middle)
@@ -662,7 +662,7 @@ private struct Callout: View {
             .font(Theme.mono(12))
             .foregroundStyle(color)
             .textSelection(.enabled)
-            .padding(.horizontal, 12).padding(.vertical, 8)
+            .padding(.horizontal, Theme.space(12)).padding(.vertical, Theme.space(8))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(color.opacity(0.1)))
     }
@@ -676,7 +676,7 @@ private struct ErrorBanner: View {
             .foregroundStyle(Theme.danger)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 18).padding(.vertical, 8)
+            .padding(.horizontal, Theme.space(18)).padding(.vertical, Theme.space(8))
             .background(Theme.danger.opacity(0.1))
     }
 }
@@ -687,7 +687,7 @@ private struct BoardEmptyState: View {
     /// Answering the last task empties the board; the send result must still be visible.
     let dispatch: (text: String, ok: Bool)?
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Theme.space(8)) {
             if loading {
                 ProgressView().controlSize(.small)
             } else {
@@ -701,7 +701,7 @@ private struct BoardEmptyState: View {
                         .font(Theme.mono(11))
                         .foregroundStyle(dispatch.ok ? Theme.ok : Theme.danger)
                         .textSelection(.enabled)
-                        .padding(.top, 10)
+                        .padding(.top, Theme.space(10))
                 }
             }
         }
