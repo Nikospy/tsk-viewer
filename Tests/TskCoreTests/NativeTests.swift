@@ -101,3 +101,19 @@ private func asked(_ replies: [TskReply] = [], status: TskStatus = .blocked) -> 
     #expect(AgentMessage.decision(.reply, task: asked(), language: .pl)?.contains("w tsk (ostatnia odpowiedź w replies/feedback)") == true)
     #expect(AgentMessage.decision(.reply, task: TskTask(id: "T1", title: "x", status: .blocked), language: .pl)?.contains("(ostatnia linia Odp:)") == true)
 }
+
+@Test func searchKeepsMatchingTopicOrTasks() throws {
+    func task(_ n: Int, _ title: String, _ project: String) throws -> TskTask {
+        try JSONDecoder().decode(TskTask.self, from: Data(#"{"id":"T\#(n)","title":"\#(title)","status":"review","project":"\#(project)"}"#.utf8))
+    }
+    let groups = TaskGrouping.groups([
+        try task(1, "Ekran logowania", "/x/resitmation-new"),
+        try task(2, "Inne", "/x/resitmation-new"),
+        try task(3, "Zażółć gęślą jaźń", "/x/caissa"),
+    ])
+    #expect(TaskGrouping.filter(groups, query: "resit").map { $0.tasks.count } == [2])
+    #expect(TaskGrouping.filter(groups, query: "zazolc").flatMap { $0.tasks.map(\.id) } == ["T3"])
+    #expect(TaskGrouping.filter(groups, query: "T1").flatMap { $0.tasks.map(\.id) } == ["T1"])
+    #expect(TaskGrouping.filter(groups, query: "  ").count == 2)
+    #expect(TaskGrouping.filter(groups, query: "brak").isEmpty)
+}

@@ -40,6 +40,7 @@ final class ViewerModel: ObservableObject {
     @Published var agents: [HerdrAgent] = []
     @Published var agentError: String?
     @Published var checked: Set<String> = []
+    @Published var query = ""
     @Published var targetPane: String?
     @Published var dispatch: (text: String, ok: Bool)?
     @Published var sendingToAgent = false
@@ -156,7 +157,8 @@ final class ViewerModel: ObservableObject {
     }
 
     var attentionCount: Int { TaskGrouping.attentionCount(tasks) }
-    var groups: [TaskGroup] { TaskGrouping.groups(tasks, includeOtherStatuses: includeOthers) }
+    var allGroups: [TaskGroup] { TaskGrouping.groups(tasks, includeOtherStatuses: includeOthers) }
+    var groups: [TaskGroup] { TaskGrouping.filter(allGroups, query: query) }
     var detail: Detail? { selectedID.flatMap { details[$0] } }
     var effectivePath: String { client.executablePath }
 

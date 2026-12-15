@@ -188,6 +188,23 @@ public enum TaskGrouping {
     public static func attentionCount(_ tasks: [TskTask]) -> Int {
         tasks.lazy.filter { $0.status.needsAttention }.count
     }
+    /// ⌘F: a topic whose name matches keeps all its tasks; otherwise only tasks whose title or number matches.
+    /// Case and Polish diacritics are ignored.
+    public static func filter(_ groups: [TaskGroup], query: String) -> [TaskGroup] {
+        let words = fold(query).split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return groups }
+        func hit(_ text: String) -> Bool { let t = fold(text); return words.allSatisfy { t.contains($0) } }
+        return groups.compactMap { group in
+            if hit(group.title + " " + (group.project ?? "")) { return group }
+            let tasks = group.tasks.filter { hit($0.title + " " + $0.id) }
+            return tasks.isEmpty ? nil : TaskGroup(project: group.project, tasks: tasks)
+        }
+    }
+
+    private static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "ł", with: "l")
+    }
+
     public static func groups(_ tasks: [TskTask], includeOtherStatuses: Bool = false) -> [TaskGroup] {
         let filtered = tasks.filter { $0.status != .done && (includeOtherStatuses || $0.status.needsAttention) }
         return Dictionary(grouping: filtered, by: \.project).map { TaskGroup(project: $0.key, tasks: $0.value.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }) }

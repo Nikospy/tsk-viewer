@@ -6,13 +6,14 @@ import TskCore
 struct ViewerPanel: View {
     @ObservedObject var model: ViewerModel
     @State private var confirmArchive = false
+    @FocusState private var searching: Bool
 
     var body: some View {
         VStack(spacing: Theme.space(0)) {
             toolbar
             Hairline()
             if let error = model.error { ErrorBanner(text: error) }
-            if model.groups.isEmpty {
+            if model.allGroups.isEmpty {
                 BoardEmptyState(loading: model.loading && model.lastRefresh == nil, showingAll: model.includeOthers,
                                 dispatch: model.dispatch)
             } else {
@@ -31,7 +32,8 @@ struct ViewerPanel: View {
         .focusEffectDisabled()
         .environment(\.colorScheme, .dark)
         .id(model.language)
-        .onExitCommand { model.closePanel?() }
+        // Esc clears the search first, then closes the panel.
+        .onExitCommand { if model.query.isEmpty { model.closePanel?() } else { model.query = ""; searching = false } }
         .onChange(of: visibleIDs, initial: true) { _, ids in keepSelectionVisible(ids) }
     }
 
@@ -94,8 +96,33 @@ struct ViewerPanel: View {
         .frame(height: 44)
     }
 
+    private var searchField: some View {
+        HStack(spacing: Theme.space(8)) {
+            Image(systemName: "magnifyingglass").foregroundStyle(searching ? Theme.accent : Theme.faint)
+            TextField(L("search topic or task  ⌘F", pl: "szukaj tematu lub zadania  ⌘F"), text: $model.query)
+                .textFieldStyle(.plain)
+                .focused($searching)
+                .onSubmit { if let first = model.groups.first?.tasks.first { Task { await model.select(first.id) } } }
+            if !model.query.isEmpty {
+                Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).foregroundStyle(Theme.faint)
+                    .help(L("Clear (Esc)", pl: "Wyczyść (Esc)"))
+            }
+        }
+        .font(Theme.mono(13))
+        .padding(.horizontal, Theme.space(10)).padding(.vertical, Theme.space(8))
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(searching ? Theme.selection : Theme.hover))
+        .padding(.horizontal, Theme.space(8)).padding(.top, Theme.space(10))
+        .background(Button("") { searching = true }.keyboardShortcut("f", modifiers: .command).opacity(0))
+    }
+
     private var sidebar: some View {
         VStack(spacing: Theme.space(0)) {
+            searchField
+            if model.groups.isEmpty {
+                Text(L("nothing matches", pl: "nic nie pasuje")).foregroundStyle(Theme.faint)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.space(1)) {
                     ForEach(model.groups) { group in
@@ -122,6 +149,7 @@ struct ViewerPanel: View {
                 .padding(.horizontal, Theme.space(8)).padding(.vertical, Theme.space(12))
             }
             .scrollIndicators(.never)
+            }
             Hairline()
             Group {
                 if model.checked.isEmpty {
