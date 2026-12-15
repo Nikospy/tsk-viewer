@@ -1,12 +1,11 @@
 #!/bin/bash
-# Herdr plugin startup hook and action. The app runs from a copy in the plugin state directory,
-# because Herdr removes old installation directories after an update.
+# Herdr plugin startup hook, login item and action: installs the build and starts it once.
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 src="$repo_root/build/TskViewer.app"
-# Herdr TUI plugins pass a state dir; otherwise (login item, by hand) the app lives in ~/Applications.
-dest="${HERDR_PLUGIN_STATE_DIR:-$HOME/Applications}/TskViewer.app"
+# One copy only, in ~/Applications: a second copy in the old Herdr TUI state dir ran beside it (2026-12-15).
+dest="$HOME/Applications/TskViewer.app"
 mkdir -p -- "$(dirname -- "$dest")"
 
 if [[ ! -d "$src" ]]; then

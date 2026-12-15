@@ -31,6 +31,14 @@ final class ViewerDelegate: NSObject, NSApplicationDelegate, UNUserNotificationC
             Snapshot.run(model: model, path: path, select: env["TSKVIEWER_SELECT"])
             return
         }
+        // One viewer only: a second copy (a stale build, a notification click resolved to another bundle)
+        // would show a second menu bar icon and poll the board twice.
+        let me = ProcessInfo.processInfo.processIdentifier
+        if NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            .contains(where: { $0.processIdentifier != me && !$0.isTerminated }) {
+            NSApp.terminate(nil)
+            return
+        }
         NSApp.setActivationPolicy(.accessory)
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem = item
