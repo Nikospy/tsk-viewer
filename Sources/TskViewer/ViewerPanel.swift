@@ -17,7 +17,7 @@ struct ViewerPanel: View {
                                 dispatch: model.dispatch)
             } else {
                 HStack(spacing: Theme.space(0)) {
-                    sidebar.frame(width: 292)
+                    sidebar.frame(width: Theme.sidebarWidth)
                     Rectangle().fill(Theme.line).frame(width: 1)
                     detail.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -26,7 +26,7 @@ struct ViewerPanel: View {
         .font(Theme.mono(13))
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
-        .frame(width: 780, height: 540)
+        .frame(width: Theme.panelSize.width, height: Theme.panelSize.height)
         .background(Theme.panel)
         .focusEffectDisabled()
         .environment(\.colorScheme, .dark)

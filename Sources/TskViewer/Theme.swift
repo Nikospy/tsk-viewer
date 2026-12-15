@@ -7,6 +7,9 @@ enum Theme {
     /// Marks the user's replies, in notes and in the composer.
     static var replyMarker: String { L("reply ›", pl: "odp ›") }
     static let panel = Color(hex: 0x1B1A18)
+    /// Panel size: 780×540 was too small to read comfortably (user, 2026-12-15).
+    static let panelSize = CGSize(width: 1000, height: 680)
+    static let sidebarWidth: CGFloat = 360
     static let side = Color(hex: 0x171614)
     static let raised = Color(hex: 0x23211E)
     static let line = Color(hex: 0x2E2B27)
@@ -35,7 +38,7 @@ enum Theme {
             : .system(size: size, weight: weight, design: .monospaced)
     }
 
-    /// Four sizes, picked by the user over a stricter 12/14/16/20 (2026-12-05): the fixed 780×540 panel
+    /// Four sizes, picked by the user over a stricter 12/14/16/20 (2026-12-05): the fixed panel
     /// keeps whole dates and more of each option. Requested sizes fall into caption, body, heading, title.
     static func typeSize(_ size: CGFloat) -> CGFloat {
         let steps: [CGFloat] = [11, 13, 15, 17]

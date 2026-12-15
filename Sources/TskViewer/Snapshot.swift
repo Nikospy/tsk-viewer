@@ -16,8 +16,8 @@ enum Snapshot {
                 model.toggleGroup(group)
             }
             let host = NSHostingView(rootView: ViewerPanel(model: model))
-            host.frame = NSRect(x: 0, y: 0, width: 780, height: 540)
-            let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 780, height: 540),
+            host.frame = NSRect(origin: .zero, size: Theme.panelSize)
+            let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10_000, y: -10_000), size: Theme.panelSize),
                                   styleMask: .borderless, backing: .buffered, defer: false)
             window.contentView = host
             window.orderFrontRegardless()
