@@ -282,8 +282,9 @@ private struct TaskDetail: View {
                             if !parsed.rest.isEmpty {
                                 NotesView(source: parsed.rest).padding(.top, Theme.space(18))
                             }
-                        } else if detail.task.status == .review, let handOver = HandOver.read(detail.task.notes) {
-                            HandOverView(handOver: handOver, project: detail.task.project)
+                        } else if detail.task.status == .review, let handOver = model.handOver(detail) {
+                            HandOverView(handOver: handOver, project: detail.task.project,
+                                         onCheck: model.saving || handOver.checks.isEmpty ? nil : { n, state in Task { await model.setCheck(n, to: state) } })
                             if !handOver.rest.isEmpty {
                                 NotesView(source: handOver.rest).padding(.top, Theme.space(24))
                             }

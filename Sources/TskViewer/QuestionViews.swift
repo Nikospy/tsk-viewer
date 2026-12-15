@@ -163,6 +163,8 @@ struct HandOverView: View {
     let handOver: HandOver
     /// The task's repository, for relative paths.
     let project: String?
+    /// Marks check n (from 1): open → passed → failed → open. Nil while saving or for notes-only hand-overs.
+    var onCheck: ((Int, String) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space(16)) {
@@ -187,6 +189,42 @@ struct HandOverView: View {
                         .textSelection(.enabled)
                 }
             }
+            if !handOver.checks.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.space(4)) {
+                    Text(L("check", pl: "sprawdź")).font(Theme.mono(11)).foregroundStyle(Theme.faint)
+                    ForEach(Array(handOver.checks.enumerated()), id: \.offset) { index, check in
+                        Button {
+                            onCheck?(index + 1, Self.nextState(check.state))
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: Theme.space(8)) {
+                                Text(Self.mark(check.state))
+                                    .foregroundStyle(check.state == "passed" ? Theme.accent : check.state == "failed" ? Theme.danger : Theme.dim)
+                                Text(inline(check.text))
+                                    .foregroundStyle(check.state == "open" ? Theme.text : Theme.dim)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .font(Theme.mono(13))
+                            .frame(minHeight: 24)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(onCheck == nil)
+                        .help(L("Click: passed, again: failed, again: open", pl: "Klik: zaliczone, drugi: niezaliczone, trzeci: otwarte"))
+                    }
+                }
+            }
+            if let next = handOver.next {
+                VStack(alignment: .leading, spacing: Theme.space(4)) {
+                    Text(L("next", pl: "dalej")).font(Theme.mono(11)).foregroundStyle(Theme.faint)
+                    Text(inline(next))
+                        .font(Theme.mono(13))
+                        .foregroundStyle(Theme.dim)
+                        .lineSpacing(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            }
             let existing = handOver.paths.filter { FileManager.default.fileExists(atPath: expand($0)) }
             if !existing.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.space(4)) {
@@ -204,6 +242,14 @@ struct HandOverView: View {
                 }
             }
         }
+    }
+
+    static func mark(_ state: String) -> String {
+        switch state { case "passed": "[✓]"; case "failed": "[✗]"; default: "[ ]" }
+    }
+
+    static func nextState(_ state: String) -> String {
+        switch state { case "open": "passed"; case "passed": "failed"; default: "open" }
     }
 
     private func expand(_ path: String) -> String {

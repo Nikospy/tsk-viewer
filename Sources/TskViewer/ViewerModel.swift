@@ -80,7 +80,29 @@ final class ViewerModel: ObservableObject {
     func parsed(_ detail: Detail) -> ParsedNotes? {
         guard detail.task.status == .blocked else { return nil }
         let parsed = QuestionParser.parse(detail.task.notes)
+        // A question in tsk's own fields comes first; its answer goes back there (`tsk reply`).
+        if let block = detail.task.block, let native = QuestionParser.native(block) {
+            return ParsedNotes(questions: [native], rest: detail.task.notes)
+        }
         return parsed.questions.isEmpty ? nil : parsed
+    }
+
+    /// What a review task hands back: tsk's own review fields when the agent used them, else the notes lines.
+    func handOver(_ detail: Detail) -> HandOver? {
+        if let review = detail.task.review, review.says { return HandOver.native(review, notes: detail.task.notes) }
+        return HandOver.read(detail.task.notes)
+    }
+
+    /// Marks one check of the open review round (`tsk checks T set n …`).
+    func setCheck(_ number: Int, to state: String) async {
+        guard !saving, let id = selectedID, let detail = details[id] else { return }
+        saving = true
+        let result = await service.setCheck(number, to: state, on: detail.task)
+        ActionLog.write("\(id) check \(number) \(state) → \(result.outcome) · \(result.message)")
+        if let task = result.task { details[id]?.task = task }
+        if result.outcome != .completed { details[id]?.message = result.message }
+        else { lastCommand = "tsk checks \(id) set \(number) \(state)" }
+        saving = false
     }
 
     /// Agents title a blocked task with the start of the question; then the question itself is the headline.
@@ -416,7 +438,8 @@ final class ViewerModel: ObservableObject {
         if result.outcome == .completed {
             if let target = action.targetStatus {
                 let status = "tsk status \(id) \(target.rawValue)"
-                lastCommand = commented ? "tsk edit \(id) --notes=… && \(status)" : status
+                lastCommand = !commented ? status
+                    : detail.task.answersNatively ? "tsk reply \(id) -- … && \(status)" : "tsk edit \(id) --notes=… && \(status)"
             } else {
                 lastCommand = "tsk archive \(id)"
             }

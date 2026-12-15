@@ -140,7 +140,7 @@ func knownDialogsBlockTheSend(kind: String, name: String, dialog: String) throws
     #expect(AgentMessage.decision(.agree, task: task, commented: true, language: .pl)?
         .contains("gracz: zgoda z uwagami w notatkach (ostatnia linia Odp:), status ready.") == true)
     #expect(AgentMessage.decision(.accept, task: task, commented: true, language: .en)?
-        .contains("user: accepted with notes (last Reply: line), status done.") == true)
+        .contains("user: accepted with a comment in notes (last Reply: line), status done.") == true)
     // Open tasks have no agent and closing tells nobody: these actions have no message at all.
     for language in Language.allCases {
         #expect(AgentMessage.decision(.toDo, task: task, language: language) == nil)

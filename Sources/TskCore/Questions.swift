@@ -24,6 +24,7 @@ public struct ParsedNotes: Equatable, Sendable {
     public let questions: [AgentQuestion]
     /// Notes with the question blocks taken out; the rest is shown as ordinary text.
     public let rest: String
+    public init(questions: [AgentQuestion], rest: String) { self.questions = questions; self.rest = rest }
 }
 
 /// Agents write questions in a fixed shape, but that is a convention, not a guarantee:
@@ -66,6 +67,14 @@ public enum QuestionParser {
         let rest = lines.enumerated().filter { !consumed.contains($0.offset) }.map(\.element)
             .joined(separator: "\n").trimmingCharacters(in: .newlines)
         return ParsedNotes(questions: questions, rest: rest)
+    }
+
+    /// The question of a block written in tsk's own fields (`--why`, `--option`): nil without options.
+    public static func native(_ block: TskBlock) -> AgentQuestion? {
+        guard !block.options.isEmpty else { return nil }
+        let text = [block.why, block.needs].compactMap { $0.flatMap { trim($0).isEmpty ? nil : trim($0) } }.joined(separator: " — ")
+        let options = block.options.enumerated().map { option("- " + $0.element, id: $0.offset) }
+        return AgentQuestion(id: 0, header: nil, text: text.isEmpty ? L("Pick an answer", pl: "Wybierz odpowiedź") : text, options: options)
     }
 
     /// The reply line: one answer per question, headed by the question's header when there are several.
@@ -232,9 +241,26 @@ public struct HandOver: Equatable, Sendable {
     public let paths: [String]
     /// Notes without the two lines shown above them.
     public let rest: String
+    /// tsk 0.14+ review round: what the user should check (open, passed, failed) and what comes after.
+    public var checks: [TskCheck] = []
+    public var next: String? = nil
 
     static let waitingPrefixes = ["Czeka na gracza:", "Czeka na usera:", "Czeka:", "Od ciebie:", "Odpowiedz:", "Waiting:", "Waiting for:"]
     static let donePrefixes = ["Zrobione:", "Done:"]
+
+    /// A review round in tsk's own fields, topped up with `Czeka:` / `Zrobione:` lines from the notes.
+    public static func native(_ review: TskReview, notes: String) -> HandOver {
+        let legacy = read(notes)
+        let done = review.done.flatMap { $0.isEmpty ? nil : $0 } ?? legacy?.done
+        var paths: [String] = []
+        for text in [legacy?.waiting, done, review.next].compactMap({ $0 }) {
+            for path in Self.paths(in: text) where !paths.contains(path) { paths.append(path) }
+        }
+        var handOver = HandOver(waiting: legacy?.waiting, done: done, paths: paths, rest: legacy?.rest ?? notes)
+        handOver.checks = review.checks
+        handOver.next = review.next.flatMap { $0.isEmpty ? nil : $0 }
+        return handOver
+    }
 
     /// Nil when the notes carry neither line, so the view shows the notes as before.
     public static func read(_ notes: String) -> HandOver? {

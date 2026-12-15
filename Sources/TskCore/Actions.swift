@@ -101,6 +101,32 @@ public actor TaskActionService {
         var mutated = false
         do {
             let appends = action.appendsReply(reply)
+            // The agent asked in tsk's own fields: the answer goes there too, the notes stay as they are.
+            if appends && baseline.answersNatively {
+                let fresh = try await current(baseline.id)
+                latest = fresh
+                guard matches(fresh, baseline) else { return conflict(fresh) }
+                guard let target = action.targetStatus else { return await archive(expected: fresh) }
+                let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { throw TskError.emptyReply }
+                let sent = try await client.reply(baseline.id, text: text)
+                switch sent {
+                case .acknowledged, .indeterminate:
+                    mutated = true
+                    let confirmed = try await current(baseline.id)
+                    latest = confirmed
+                    guard confirmed.nativeReplies > fresh.nativeReplies else {
+                        return confirmed.status == fresh.status && sameNotes(confirmed.notes, fresh.notes)
+                            ? result(.notWritten, task: confirmed, message: L("The reply was not saved. The text stays in the field.", pl: "Odpowiedź nie została zapisana. Tekst pozostaje w polu."), mutation: sent)
+                            : conflict(confirmed, mutation: sent)
+                    }
+                    guard confirmed.status == baseline.status else { return conflict(confirmed, mutation: sent) }
+                    let retry = StatusRetry(expectedTask: confirmed, targetStatus: target, action: action)
+                    return await changeStatus(expected: confirmed, target: target, retry: retry)
+                default:
+                    return result(.notWritten, task: fresh, message: sent.message ?? L("The reply was not saved.", pl: "Odpowiedź nie została zapisana."), mutation: sent)
+                }
+            }
             let expectedNotes = appends ? try ReplyNotes.appending(reply, to: baseline.notes) : baseline.notes
             let fresh = try await current(baseline.id)
             latest = fresh
@@ -131,6 +157,25 @@ public actor TaskActionService {
         } catch {
             return result(mutated ? .unverified : .failed, task: latest,
                           message: mutated ? L("Could not confirm the save. Refresh the task; do not resend the reply blindly.", pl: "Nie udało się potwierdzić zapisu. Odśwież zadanie; nie ponawiaj odpowiedzi w ciemno.") + " \(error.localizedDescription)" : error.localizedDescription)
+        }
+    }
+
+    /// Marks one check of the open review round; the fresh task comes back either way.
+    public func setCheck(_ number: Int, to state: String, on baseline: TskTask) async -> ActionResult {
+        guard !running else { return result(.busy, task: nil, message: busy) }
+        running = true
+        defer { running = false }
+        do {
+            let fresh = try await current(baseline.id)
+            guard fresh.status == .review, let checks = fresh.review?.checks, checks.indices.contains(number - 1),
+                  checks[number - 1].text == baseline.review?.checks[safe: number - 1]?.text else { return conflict(fresh) }
+            let mutation = try await client.setCheck(baseline.id, number: number, state: state)
+            let confirmed = try await current(baseline.id)
+            let ok = confirmed.review?.checks[safe: number - 1]?.state == state
+            return result(ok ? .completed : .notWritten, task: confirmed,
+                          message: ok ? L("Saved.", pl: "Zapisano.") : (mutation.message ?? L("The check was not saved.", pl: "Nie zapisano punktu.")), mutation: mutation)
+        } catch {
+            return result(.failed, task: baseline, message: error.localizedDescription)
         }
     }
 
@@ -213,7 +258,7 @@ public actor TaskActionService {
         throw TskError.taskMissing(id)
     }
     private func matches(_ lhs: TskTask, _ rhs: TskTask) -> Bool {
-        lhs.status == rhs.status && sameNotes(lhs.notes, rhs.notes)
+        lhs.status == rhs.status && sameNotes(lhs.notes, rhs.notes) && lhs.nativeReplies == rhs.nativeReplies
     }
     private func sameNotes(_ lhs: String, _ rhs: String) -> Bool { lhs.utf8.elementsEqual(rhs.utf8) }
     private func conflict(_ task: TskTask, retry: StatusRetry? = nil, mutation: MutationResult? = nil) -> ActionResult {
@@ -228,4 +273,8 @@ public actor TaskActionService {
     private func result(_ outcome: ActionOutcome, task: TskTask?, retry: StatusRetry? = nil, message: String, mutation: MutationResult? = nil) -> ActionResult {
         ActionResult(outcome: outcome, task: task, retry: retry, message: message, mutation: mutation)
     }
+}
+
+extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }

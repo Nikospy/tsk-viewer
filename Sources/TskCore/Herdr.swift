@@ -354,23 +354,25 @@ public enum AgentMessage {
     /// `commented`: agree or accept saved the typed text as the last reply line, so the agent must read it.
     public static func decision(_ action: TaskAction, task: TskTask, commented: Bool = false, language: Language = .current) -> String? {
         let prefix = language.replyPrefix
+        // A reply in tsk's own fields (`tsk reply`) is not a notes line.
+        let native = task.answersNatively
         switch language {
         case .pl:
             let verdict: String? = switch action {
-            case .agree: commented ? "zgoda z uwagami w notatkach (ostatnia linia \(prefix)), status ready" : "zgoda, status ready"
-            case .accept: commented ? "zaakceptowane z uwagami w notatkach (ostatnia linia \(prefix)), status done" : "zaakceptowane, status done"
-            case .reply: "odpowiedź dopisana do notatek (ostatnia linia \(prefix)), status ready"
-            case .sendBack: "uwagi do poprawki w notatkach (ostatnia linia \(prefix)), status ready"
+            case .agree: commented ? "zgoda z uwagami \(whereText(native, prefix, .pl)), status ready" : "zgoda, status ready"
+            case .accept: commented ? "zaakceptowane z uwagami \(whereText(native, prefix, .pl)), status done" : "zaakceptowane, status done"
+            case .reply: "odpowiedź \(whereText(native, prefix, .pl)), status ready"
+            case .sendBack: "uwagi do poprawki \(whereText(native, prefix, .pl)), status ready"
             case .toDo, .archive: nil
             }
             guard let verdict else { return nil }
             return "tsk: \(task.id) „\(oneLine(task.title))” — gracz: \(verdict). Szczegóły: tsk list \(task.id) --json"
         case .en:
             let verdict: String? = switch action {
-            case .agree: commented ? "approved with notes (last \(prefix) line), status ready" : "approved, status ready"
-            case .accept: commented ? "accepted with notes (last \(prefix) line), status done" : "accepted, status done"
-            case .reply: "reply added to notes (last \(prefix) line), status ready"
-            case .sendBack: "changes requested in notes (last \(prefix) line), status ready"
+            case .agree: commented ? "approved with a comment \(whereText(native, prefix, .en)), status ready" : "approved, status ready"
+            case .accept: commented ? "accepted with a comment \(whereText(native, prefix, .en)), status done" : "accepted, status done"
+            case .reply: "reply \(whereText(native, prefix, .en)), status ready"
+            case .sendBack: "changes requested \(whereText(native, prefix, .en)), status ready"
             case .toDo, .archive: nil
             }
             guard let verdict else { return nil }
@@ -389,6 +391,14 @@ public enum AgentMessage {
             let list = tasks.map { "\($0.id) “\(oneLine($0.title))”" }.joined(separator: ", ")
             let noun = tasks.count == 1 ? "the task" : "the tasks"
             return "tsk: user asks to discuss and carry out: \(list). Read \(noun) (\(reads)) and propose a plan before you start."
+        }
+    }
+
+    /// Where the agent finds the user's words: the last notes line, or the replies tsk keeps itself.
+    private static func whereText(_ native: Bool, _ prefix: String, _ language: Language) -> String {
+        switch language {
+        case .pl: native ? "w tsk (ostatnia odpowiedź w replies/feedback)" : "w notatkach (ostatnia linia \(prefix))"
+        case .en: native ? "in tsk (last entry of replies/feedback)" : "in notes (last \(prefix) line)"
         }
     }
 

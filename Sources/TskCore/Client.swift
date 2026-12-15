@@ -121,6 +121,14 @@ public struct TskClient: Sendable {
     public func editNotes(_ id: String, notes: String) async throws -> MutationResult {
         try await mutate(["edit", id, "--notes=\(notes)"])
     }
+    /// tsk 0.14+: adds one reply to the open block or review round. Not safe to repeat: confirm by reading.
+    public func reply(_ id: String, text: String) async throws -> MutationResult {
+        try await mutate(["reply", id, "--", text])
+    }
+    /// tsk 0.14+: marks check `number` (from 1) of the open review round as open, passed or failed.
+    public func setCheck(_ id: String, number: Int, state: String) async throws -> MutationResult {
+        try await mutate(["checks", id, "set", String(number), state])
+    }
     /// Keeps the status; the task leaves every live list. Exit 0 also when it already was archived.
     public func archive(_ id: String) async throws -> MutationResult {
         try await mutate(["archive", id])
