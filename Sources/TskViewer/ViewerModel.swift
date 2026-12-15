@@ -296,6 +296,36 @@ final class ViewerModel: ObservableObject {
         resolveTarget()
     }
 
+    /// Checks every task of a topic, or clears them when all are already checked.
+    func toggleGroup(_ group: TaskGroup) {
+        let ids = Set(group.tasks.map(\.id))
+        if ids.isSubset(of: checked) { checked.subtract(ids) } else { checked.formUnion(ids) }
+        resolveTarget()
+    }
+
+    /// Archives the checked tasks one by one; tsk has no batch call. No agent gets a message.
+    func archiveChecked() async {
+        guard !saving, !checked.isEmpty else { return }
+        saving = true
+        let ids = tasks.map(\.id).filter { checked.contains($0) }
+        var failed: [String] = []
+        for id in ids {
+            do {
+                _ = try await client.archive(id)
+                ActionLog.write("\(id) archive (batch) → completed")
+            } catch {
+                failed.append(id)
+                ActionLog.write("\(id) archive (batch) → failed · \(error.localizedDescription)")
+            }
+        }
+        checked = Set(failed)
+        lastCommand = "tsk archive ×\(ids.count - failed.count)"
+        error = failed.isEmpty ? nil
+            : L("not archived: ", pl: "nie zarchiwizowano: ") + failed.joined(separator: ", ")
+        saving = false
+        await refresh()
+    }
+
     func agentLabel(_ agent: HerdrAgent) -> String {
         let status = switch agent.status {
         case .idle: L("idle", pl: "wolny")

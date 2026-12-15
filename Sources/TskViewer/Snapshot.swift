@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// `TSKVIEWER_SNAPSHOT=/path.png [TSKVIEWER_SELECT=T12]` renders the panel off screen to a PNG and quits.
+/// `TSKVIEWER_SNAPSHOT=/path.png [TSKVIEWER_SELECT=T12] [TSKVIEWER_CHECK_GROUP=1]` renders the panel off screen to a PNG and quits.
 /// Read-only: it lists and reads tasks, never writes, and takes no focus, so a change can be checked by eye
 /// without opening the real panel on the user's screen.
 @MainActor
@@ -11,6 +11,10 @@ enum Snapshot {
         Task {
             await model.refresh()
             if let id = select ?? model.groups.first?.tasks.first?.id { await model.select(id) }
+            // Checks are view state only, nothing is written.
+            if ProcessInfo.processInfo.environment["TSKVIEWER_CHECK_GROUP"] != nil, let group = model.groups.first {
+                model.toggleGroup(group)
+            }
             let host = NSHostingView(rootView: ViewerPanel(model: model))
             host.frame = NSRect(x: 0, y: 0, width: 780, height: 540)
             let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 780, height: 540),

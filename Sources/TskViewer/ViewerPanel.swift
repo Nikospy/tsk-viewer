@@ -5,6 +5,7 @@ import TskCore
 /// Prototype A, "Terminal": one monospace face, hierarchy by brightness rather than size.
 struct ViewerPanel: View {
     @ObservedObject var model: ViewerModel
+    @State private var confirmArchive = false
 
     var body: some View {
         VStack(spacing: Theme.space(0)) {
@@ -98,14 +99,9 @@ struct ViewerPanel: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.space(1)) {
                     ForEach(model.groups) { group in
-                        HStack(spacing: Theme.space(8)) {
-                            Text(group.title)
-                            DashedRule()
-                            Text("\(group.tasks.count)")
+                        GroupHeader(group: group, checked: Set(group.tasks.map(\.id)).isSubset(of: model.checked)) {
+                            model.toggleGroup(group)
                         }
-                        .font(Theme.mono(11))
-                        .foregroundStyle(Theme.faint)
-                        .padding(.horizontal, Theme.space(10))
                         .padding(.top, group.id == model.groups.first?.id ? 2 : 14).padding(.bottom, Theme.space(6))
                         ForEach(group.tasks) { task in
                             TaskRow(task: task, times: model.times[task.id], health: model.health(task),
@@ -134,9 +130,25 @@ struct ViewerPanel: View {
                         .textSelection(.enabled)
                 } else {
                     HStack(spacing: Theme.space(8)) {
-                        Text("[x] \(model.checked.count) " + L("checked", pl: "zaznaczone")).foregroundStyle(Theme.accent)
+                        Text("[x] \(model.checked.count)").foregroundStyle(Theme.accent).fixedSize()
                         Text("·")
                         Button(L("clear", pl: "wyczyść")) { model.clearChecks() }.buttonStyle(LinkTextStyle())
+                        Spacer(minLength: 0)
+                        Button {
+                            if confirmArchive { confirmArchive = false; Task { await model.archiveChecked() } }
+                            else {
+                                confirmArchive = true
+                                Task { try? await Task.sleep(for: .seconds(3)); confirmArchive = false }
+                            }
+                        } label: {
+                            Label(confirmArchive ? L("sure? \(model.checked.count)", pl: "na pewno? \(model.checked.count)")
+                                                 : L("archive", pl: "archiwizuj"), systemImage: "archivebox")
+                        }
+                        .buttonStyle(LinkTextStyle())
+                        .fixedSize()
+                        .foregroundStyle(confirmArchive ? Theme.ask : Theme.accent)
+                        .help(L("Archives every checked task: they leave the board, statuses stay, no agent gets a message. Click twice.",
+                                pl: "Archiwizuje wszystkie zaznaczone: znikają z tablicy, statusy zostają, żaden agent nie dostaje wiadomości. Kliknij dwa razy."))
                     }
                 }
             }
@@ -229,6 +241,34 @@ private struct TaskRow: View {
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
+    }
+}
+
+/// A topic's header: a click checks all its tasks, so the whole topic can be archived or sent at once.
+private struct GroupHeader: View {
+    let group: TaskGroup
+    let checked: Bool
+    let onToggle: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(spacing: Theme.space(8)) {
+                if checked || hovered {
+                    Text(checked ? "[x]" : "[ ]").foregroundStyle(checked ? Theme.accent : Theme.dim)
+                }
+                Text(group.title).lineLimit(1).truncationMode(.middle)
+                DashedRule()
+                Text("\(group.tasks.count)")
+            }
+            .font(Theme.mono(11))
+            .foregroundStyle(hovered ? Theme.dim : Theme.faint)
+            .padding(.horizontal, Theme.space(10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(L("Check every task in this topic", pl: "Zaznacz wszystkie zadania tego tematu"))
     }
 }
 
