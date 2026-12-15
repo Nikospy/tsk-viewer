@@ -117,10 +117,10 @@ Herdr: w61:p1
     let old = now.addingTimeInterval(-10 * 86_400)
     #expect(TaskHealth.signals(notes: "Sesja jest poza Herdrem\nZałożenie: x", status: .blocked, updated: old,
                                livePanes: [], now: now) == [.outsideHerdr, .assumed, .stale(days: 10)])
-    #expect(TaskHealth.signals(notes: "Herdr: w1:p2", status: .blocked, updated: now, livePanes: ["w1:p3"], now: now) == [.agentGone])
-    #expect(TaskHealth.signals(notes: "Herdr: w1:p2", status: .blocked, updated: now, livePanes: ["w1:p2"], now: now).isEmpty)
+    #expect(TaskHealth.signals(notes: "Herdr: t12", status: .blocked, updated: now, livePanes: ["t13"], now: now) == [.agentGone])
+    #expect(TaskHealth.signals(notes: "Herdr: t12", status: .blocked, updated: now, livePanes: ["t12"], now: now).isEmpty)
     // Herdr unreadable: no pane counts as gone.
-    #expect(TaskHealth.signals(notes: "Herdr: w1:p2", status: .review, updated: now, livePanes: nil, now: now).isEmpty)
+    #expect(TaskHealth.signals(notes: "Herdr: t12", status: .review, updated: now, livePanes: nil, now: now).isEmpty)
     #expect(TaskHealth.signals(notes: "Założenie: x", status: .ready, updated: old, livePanes: nil, now: now).isEmpty)
 }
 
@@ -135,14 +135,14 @@ Herdr: w61:p1
     let notes = """
     Wynik: wiadomo, które timeouty były za niskim limitem.
     Zrobione: research w /Users/admin/dev/x/research.md, main ebcae67.
-    Herdr: w5Q:p4N
+    Herdr: t4n
     Czeka: decyzja gracza o limitach, lista: /Users/admin/dev/x/lista.md.
     """
     let h = try #require(HandOver.read(notes))
     #expect(h.waiting == "decyzja gracza o limitach, lista: /Users/admin/dev/x/lista.md.")
     #expect(h.done == "research w /Users/admin/dev/x/research.md, main ebcae67.")
     #expect(h.paths == ["/Users/admin/dev/x/lista.md", "/Users/admin/dev/x/research.md"])
-    #expect(h.rest == "Wynik: wiadomo, które timeouty były za niskim limitem.\nHerdr: w5Q:p4N")
+    #expect(h.rest == "Wynik: wiadomo, które timeouty były za niskim limitem.\nHerdr: t4n")
     #expect(HandOver.read("Plan: coś\nUstalenie: x") == nil)
     #expect(HandOver.paths(in: "research context/changes/t/research.md (main ebcae67), 3 z 4") == ["context/changes/t/research.md"])
     // The latest line wins: an older Zrobione stays in the notes.

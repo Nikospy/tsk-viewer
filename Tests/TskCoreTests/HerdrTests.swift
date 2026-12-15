@@ -21,26 +21,33 @@ private actor HerdrScript: CommandRunning {
     func sent() -> [[String]] { calls }
 }
 
-private func agentJSON(pane: String = "w5Q:pS", terminal: String = "term_1", kind: String = "claude",
-                       status: String = "idle", cwd: String = "/Users/admin/dev/active/caissa", session: String? = "s1") -> String {
-    let sessionJSON = session.map { #"{"agent":"\#(kind)","kind":"id","value":"\#($0)"}"# } ?? "null"
-    return #"{"pane_id":"\#(pane)","terminal_id":"\#(terminal)","agent":"\#(kind)","agent_status":"\#(status)","cwd":"\#(cwd)","foreground_cwd":null,"name":"rozkmina","agent_session":\#(sessionJSON),"future":1}"#
+private func getJSON(address: String = "t1sz", app: String = "claude-code", state: String = "idle",
+                     live: String = "live", cwd: String = "/Users/admin/dev/active/caissa") -> String {
+    #"{"address":"\#(address)","cwd":"\#(cwd)","state":"\#(live)","status":{"app":"\#(app)","state":"\#(state)"},"foreground":{"cwd":"\#(cwd)"},"future":1}"#
 }
 
-private let claude = HerdrAgent(paneID: "w5Q:pS", terminalID: "term_1", kind: "claude", status: .idle,
-                                cwd: "/Users/admin/dev/active/caissa", name: "rozkmina", session: "s1")
-private let get = ["agent", "get", "w5Q:pS"]
-private let read = ["agent", "read", "w5Q:pS", "--source", "detection", "--lines", "15"]
+private let claude = HerdrAgent(paneID: "t1sz", terminalID: "t1sz", kind: "claude", status: .idle,
+                                cwd: "/Users/admin/dev/active/caissa")
+private let get = ["get", "t1sz", "--json"]
+private let read = ["read", "t1sz"]
 private func client(_ script: HerdrScript) -> HerdrClient {
-    HerdrClient(executablePath: "/herdr", environment: [:], runner: script)
+    HerdrClient(executablePath: "/hc", appPath: "/herdr-app", environment: [:], runner: script)
 }
 
 @Test func parsesAgentListTolerantly() throws {
-    let json = #"{"result":{"agents":[\#(agentJSON()),\#(agentJSON(pane: "w5S:p1", kind: "codex", status: "weird", session: nil)),{"pane_id":1}]}}"#
-    let agents = try HerdrParse.agents(json)
-    #expect(agents.count == 2)
-    #expect(agents[0] == claude)
-    #expect(agents[1].status == .unknown && agents[1].session == nil)
+    let ls = #"""
+    {"machines":[],"terminals":[
+     {"address":"t1sz","agent":"claude-code","cwd":"/Users/admin/dev/active/caissa","state":"live","status":"idle","where":"caissa / 2"},
+     {"address":"openbot/t7","agent":"codex","cwd":"/srv","state":"live","status":"weird"},
+     {"address":"t8s","agent":"zsh","cwd":"/x","state":"live","turn":4},
+     {"address":"t9","agent":"claude-code","cwd":"/x","state":"finished","status":"done"},
+     {"address":1}]}
+    """#
+    let window = HerdrParse.window(#"{"spaces":[{"tabs":[{"terminals":[{"terminal":"t1sz","pane":"p1","name":"rozkmina"}]}]}]}"#)
+    let agents = try HerdrParse.agents(ls, window: window)
+    #expect(agents.map(\.paneID) == ["t1sz", "openbot/t7"])
+    #expect(agents[0].kind == "claude" && agents[0].name == "rozkmina" && agents[0].appPane == "p1" && agents[0].title == "caissa / 2")
+    #expect(agents[1].status == .unknown && agents[1].appPane == nil)
     #expect(throws: HerdrError.self) { try HerdrParse.agents(#"{"result":{}}"#) }
 }
 
@@ -75,46 +82,49 @@ func knownDialogsBlockTheSend(kind: String, name: String, dialog: String) throws
     #expect(ScreenGuard.evaluate(kind: "gemini", screen: try screen("claude-bez-dialogu")) == .unrecognized)
 }
 
-@Test func sendRevalidatesReadsScreenThenPrompts() async throws {
+@Test func sendRevalidatesReadsScreenThenSends() async throws {
     let script = HerdrScript([
-        (get, CommandOutput(exitCode: 0, stdout: #"{"result":{"agent":\#(agentJSON())}}"#)),
+        (get, CommandOutput(exitCode: 0, stdout: getJSON())),
         (read, CommandOutput(exitCode: 0, stdout: try screen("claude-bez-dialogu"))),
-        (["agent", "prompt", "w5Q:pS", "tsk: T4 gotowe"], CommandOutput(exitCode: 0)),
+        (["send", "t1sz", "tsk: T4 gotowe"], CommandOutput(exitCode: 0)),
     ])
     #expect(await client(script).send("tsk: T4 gotowe", to: claude) == .delivered)
 }
 
-@Test func sendStopsBeforePromptWhenAnythingIsOff() async throws {
-    // Same pane, new terminal: a different agent took the pane.
-    let changed = HerdrScript([(get, CommandOutput(exitCode: 0, stdout: #"{"result":{"agent":\#(agentJSON(terminal: "term_2"))}}"#))])
+@Test func sendStopsBeforeTypingWhenAnythingIsOff() async throws {
+    // Same address, another program now.
+    let changed = HerdrScript([(get, CommandOutput(exitCode: 0, stdout: getJSON(app: "codex")))])
     #expect(await client(changed).send("tsk", to: claude) == .agentChanged)
 
-    let blocked = HerdrScript([(get, CommandOutput(exitCode: 0, stdout: #"{"result":{"agent":\#(agentJSON(status: "blocked"))}}"#))])
+    let blocked = HerdrScript([(get, CommandOutput(exitCode: 0, stdout: getJSON(state: "blocked")))])
     #expect(await client(blocked).send("tsk", to: claude) == .agentBlocked)
 
-    let gone = HerdrScript([(get, CommandOutput(exitCode: 1, stderr: #"{"error":{"code":"agent_not_found"}}"#))])
+    let gone = HerdrScript([(get, CommandOutput(exitCode: 1, stderr: "no terminal t1sz"))])
     #expect(await client(gone).send("tsk", to: claude) == .agentGone)
 
-    // herdr says done, but the screen shows plan approval: Enter would approve it.
+    let finished = HerdrScript([(get, CommandOutput(exitCode: 0, stdout: getJSON(live: "finished")))])
+    #expect(await client(finished).send("tsk", to: claude) == .agentGone)
+
+    // Reported done, but the screen shows plan approval: Enter would approve it.
     let dialog = HerdrScript([
-        (get, CommandOutput(exitCode: 0, stdout: #"{"result":{"agent":\#(agentJSON(status: "done"))}}"#)),
+        (get, CommandOutput(exitCode: 0, stdout: getJSON(state: "done"))),
         (read, CommandOutput(exitCode: 0, stdout: try screen("claude-akceptacja-planu-auto"))),
     ])
     #expect(await client(dialog).send("tsk", to: claude) == .dialog("claude_akceptacja_planu"))
 
     let dash = HerdrScript([])
-    #expect(await client(dash).send("-rf", to: claude) == .failed("invalid message or pane"))
+    #expect(await client(dash).send("-rf", to: claude) == .failed("invalid message or terminal"))
     #expect(await dash.sent().isEmpty)
 
-    let other = HerdrAgent(paneID: "w5Q:p9", terminalID: "t", kind: "gemini", status: .idle, cwd: "/")
-    #expect(await client(HerdrScript([])).send("tsk", to: other) == .unsupported)
+    let old = HerdrAgent(paneID: "w5Q:p9", terminalID: "t", kind: "claude", status: .idle, cwd: "/")
+    #expect(await client(HerdrScript([])).send("tsk", to: old) == .failed("invalid message or terminal"))
 }
 
-@Test func promptRefusalIsReported() async throws {
+@Test func sendRefusalIsReported() async throws {
     let script = HerdrScript([
-        (get, CommandOutput(exitCode: 0, stdout: #"{"result":{"agent":\#(agentJSON(status: "working"))}}"#)),
+        (get, CommandOutput(exitCode: 0, stdout: getJSON(state: "working"))),
         (read, CommandOutput(exitCode: 0, stdout: try screen("claude-pracuje"))),
-        (["agent", "prompt", "w5Q:pS", "tsk"], CommandOutput(exitCode: 1, stderr: #"{"error":{"code":"agent_blocked"}}"#)),
+        (["send", "t1sz", "tsk"], CommandOutput(exitCode: 1, stderr: "t1sz is blocked: a person must answer it")),
     ])
     #expect(await client(script).send("tsk", to: claude) == .agentBlocked)
 }
@@ -168,35 +178,32 @@ func knownDialogsBlockTheSend(kind: String, name: String, dialog: String) throws
 
 @Test func senderIsTheLastValidSignatureInTheNotes() {
     let notes = """
-    Herdr: w1:p1
+    Herdr: t1
     Which option?
     - A
-    Herdr: w5Y:p3
+    Herdr: openbot/t5y3
     Odp: B
-    Herdr: not-a-pane
+    Herdr: not-a-terminal
+    Herdr: w5Q:p3
     """
-    #expect(AgentSender.pane(in: notes) == "w5Y:p3")
+    #expect(AgentSender.pane(in: notes) == "openbot/t5y3")
     #expect(AgentSender.pane(in: "no signature") == nil)
-    #expect(AgentSender.isMarker("  Herdr: w2:p7 "))
+    #expect(AgentSender.isMarker("  Herdr: t2a "))
     #expect(!AgentSender.isMarker("Herdr: wkrótce"))
 }
 
-@Test func renameClearsChangedNamesFirstSoNamesCanBeSwapped() async {
+@Test func renameNamesWindowPanes() async {
     let ok = CommandOutput(exitCode: 0, stdout: "")
-    let a = HerdrAgent(paneID: "w1:p1", terminalID: "t1", kind: "claude", status: .idle, cwd: "/tmp", name: "alfa")
-    let b = HerdrAgent(paneID: "w1:p2", terminalID: "t2", kind: "codex", status: .idle, cwd: "/tmp", name: "beta")
-    let c = HerdrAgent(paneID: "w1:p3", terminalID: "t3", kind: "grok", status: .idle, cwd: "/tmp")
+    let a = HerdrAgent(paneID: "t1", terminalID: "t1", kind: "claude", status: .idle, cwd: "/tmp", name: "alfa", appPane: "p1")
+    let hidden = HerdrAgent(paneID: "t2", terminalID: "t2", kind: "codex", status: .idle, cwd: "/tmp")
+    let c = HerdrAgent(paneID: "t3", terminalID: "t3", kind: "grok", status: .idle, cwd: "/tmp", appPane: "p3")
     let script = HerdrScript([
-        (["agent", "rename", "w1:p1", "--clear"], ok),
-        (["agent", "rename", "w1:p2", "--clear"], ok),
-        (["agent", "rename", "w1:p1", "beta"], ok),
-        (["agent", "rename", "w1:p2", "alfa"], ok),
-        (["agent", "rename", "w1:p3", "code-reviewer"], CommandOutput(exitCode: 1, stdout: "", stderr: #"{"error":{"code":"agent_name_taken"}}"#)),
+        (["do", "pane.rename", #"{"pane":"p1","name":"beta"}"#], ok),
+        (["do", "pane.rename", #"{"pane":"p3","name":"code-reviewer"}"#], CommandOutput(exitCode: 1, stderr: "no such pane")),
     ])
-    let client = HerdrClient(executablePath: "/bin/herdr", runner: script)
-    let problems = await client.rename([(a, "beta"), (b, "alfa"), (c, " Code reviewer "), (c.renamed("w1:p4"), "żółw")])
-    #expect(Set(problems.keys) == ["w1:p3", "w1:p4"])
-    #expect(await script.calls.count == 5)
+    let problems = await client(script).rename([(a, "beta"), (hidden, "gamma"), (c, " Code reviewer "), (c.renamed("t4"), "żółw")])
+    #expect(Set(problems.keys) == ["t2", "t3", "t4"])
+    #expect(await script.calls.count == 2)
 }
 
 @Test func namesAreCheckedSuggestedAndKeptUnique() {
@@ -214,6 +221,6 @@ func knownDialogsBlockTheSend(kind: String, name: String, dialog: String) throws
 
 private extension HerdrAgent {
     func renamed(_ pane: String) -> HerdrAgent {
-        HerdrAgent(paneID: pane, terminalID: terminalID, kind: kind, status: status, cwd: cwd, name: name)
+        HerdrAgent(paneID: pane, terminalID: terminalID, kind: kind, status: status, cwd: cwd, name: name, appPane: appPane)
     }
 }

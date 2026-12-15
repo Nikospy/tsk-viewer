@@ -313,7 +313,7 @@ final class ViewerModel: ObservableObject {
         let result = await herdr.send(AgentMessage.discussion(picked), to: agent)
         report(result, to: agent, what: picked.map(\.id).joined(separator: ", "))
         if result == .delivered {
-            lastCommand = "herdr agent prompt \(agent.paneID) …"
+            lastCommand = "hc send \(agent.paneID) …"
             clearChecks()
         }
     }

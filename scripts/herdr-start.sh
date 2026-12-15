@@ -5,7 +5,9 @@ set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 src="$repo_root/build/TskViewer.app"
-dest="${HERDR_PLUGIN_STATE_DIR:?run through Herdr}/TskViewer.app"
+# Herdr TUI plugins pass a state dir; otherwise (login item, by hand) the app lives in ~/Applications.
+dest="${HERDR_PLUGIN_STATE_DIR:-$HOME/Applications}/TskViewer.app"
+mkdir -p -- "$(dirname -- "$dest")"
 
 if [[ ! -d "$src" ]]; then
     pgrep -xq TskViewer && exit 0

@@ -2,8 +2,8 @@
 
 id = "tsk-viewer"
 name = "TskViewer"
-version = "1.6.2"
-description = "macOS menu bar app for the tsk board: tasks waiting for you, answers sent straight to the agent's Herdr pane."
+version = "1.7.0"
+description = "macOS menu bar app for the tsk board: tasks waiting for you, answers sent straight to the agent in the Herdr app (hc)."
 min_herdr_version = "0.9.3"
 platforms = ["macos"]
 
@@ -16,5 +16,5 @@ command = ["bash", "scripts/herdr-start.sh"]
 [[actions]]
 id = "start"
 title = "Start TskViewer"
-description = "Launch the menu bar app if it is not running."
+description = "macOS menu bar app for the tsk board: tasks waiting for you, answers sent straight to the agent in the Herdr app (hc)."
 command = ["bash", "scripts/herdr-start.sh"]
